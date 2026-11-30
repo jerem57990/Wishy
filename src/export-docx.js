@@ -38,7 +38,7 @@ function itemRow(it, pic, ctx) {
   const best = ctx.bestPrice(it), d = ctx.dropOf(it);
   const cat = ctx.CATS[it.category] || ctx.CATS.autre;
   const details = [
-    para([link(it.title || 'Article', best?.url || it.url, { bold: true, size: 24, color: INK, underline: false })], { after: 40 }),
+    para([link(`${ctx.dayOf?.(it) ? `Jour ${ctx.dayOf(it)} · ` : ''}${it.title || 'Article'}`, best?.url || it.url, { bold: true, size: 24, color: INK, underline: false })], { after: 40 }),
     para([run(`${it.store || ''}${it.brand ? ` · ${it.brand}` : ''}${it.priority ? ` · ${'★'.repeat(it.priority)}` : ''}`, { color: MUTED, size: 18 })], { after: 80 }),
     para([
       run(eur(best?.price), { bold: true, size: 28 }),
@@ -82,7 +82,7 @@ function itemRow(it, pic, ctx) {
 export async function buildDocx(items, title, ctx) {
   const pics = await Promise.all(items.map((it) => photo(ctx.api, it.tryonImage || it.image)));
   const byCat = new Map();
-  items.forEach((it, i) => { const k = it.category || 'autre'; if (!byCat.has(k)) byCat.set(k, []); byCat.get(k).push([it, pics[i]]); });
+  items.forEach((it, i) => { const k = ctx.dayOf ? '__advent' : it.category || 'autre'; if (!byCat.has(k)) byCat.set(k, []); byCat.get(k).push([it, pics[i]]); });
   const total = items.filter((i) => i.status !== 'bought').reduce((s, i) => s + (ctx.bestPrice(i)?.price || 0), 0);
   const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -91,7 +91,7 @@ export async function buildDocx(items, title, ctx) {
     para([run(`${items.length} article${items.length > 1 ? 's' : ''}  ·  ${eur(total)}  ·  ${date}`, { color: MUTED, size: 20 })], { after: 280 }),
   ];
   for (const [k, list] of byCat) {
-    const c = ctx.CATS[k] || ctx.CATS.autre;
+    const c = k === '__advent' ? { emoji: '🎄', label: 'Calendrier de l\'Avent' } : ctx.CATS[k] || ctx.CATS.autre;
     children.push(new Paragraph({
       children: [run(`${c.emoji}  ${c.label}`, { bold: true, size: 26 }), run(`   ${list.length}`, { color: MUTED, size: 20 })],
       shading: { type: ShadingType.CLEAR, fill: SUN_SOFT, color: 'auto' },

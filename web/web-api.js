@@ -122,10 +122,17 @@ function keepFx(item, info) {
 // que s'il est confirmé à la vérification suivante.
 function guardPrice(item, info) {
   if (!info || !info.ok || !info.price || !item.price) return info;
-  const r = info.price / item.price;
+  // référence : la médiane des derniers relevés (une seule valeur aberrante ne la déplace pas)
+  const recent = [...(item.history || []).slice(-6).map((h) => h.p), item.price].filter((x) => x > 0).sort((a, b) => a - b);
+  const ref = recent[Math.floor(recent.length / 2)] || item.price;
+  const r = info.price / ref;
   if (r > 3 || r < 1 / 3) {
-    if (item.suspectPrice && Math.abs(item.suspectPrice - info.price) < 0.01) { delete item.suspectPrice; return info; }
-    item.suspectPrice = info.price;
+    // accepté seulement après 3 relevés identiques d'affilée (≈ 9 h) : un vrai changement de prix
+    const s = item.suspectPrice && typeof item.suspectPrice === 'object' ? item.suspectPrice : null;
+    const n = s && Math.abs(s.p - info.price) < 0.01 ? s.n + 1 : 1;
+    if (n >= 3) { delete item.suspectPrice; return info; }
+    item.suspectPrice = { p: info.price, n };
+    info.suspect = true;
     info.price = item.price;
     info.listPrice = item.listPrice || null;
     return info;

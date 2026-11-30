@@ -141,7 +141,7 @@ function extract(html, url) {
     res.image = res.image || (typeof img === 'string' ? img : img?.url) || null;
     res.brand = res.brand || (typeof p.brand === 'string' ? p.brand : p.brand?.name) || null;
     const po = priceFromOffers(p.offers) || (p.hasVariant ? priceFromOffers([].concat(p.hasVariant).map((v) => ({ offers: v.offers }))) : null);
-    if (po && !res.price) { res.price = po.price; if (po.currency) res.currency = po.currency; if (po.old) res.listPrice = po.old; }
+    if (po && !res.price) { res._src = 'jsonld'; res.price = po.price; if (po.currency) res.currency = po.currency; if (po.old) res.listPrice = po.old; }
   }
 
   res.title = res.title || meta(html, ['og:title', 'twitter:title']) || decode((html.match(/<title[^>]*>([^<]+)<\/title>/i) || [])[1]);
@@ -149,11 +149,11 @@ function extract(html, url) {
 
   if (!res.price) {
     const p = parsePrice(meta(html, ['product:price:amount', 'og:price:amount', 'price', 'twitter:data1']));
-    if (p) { res.price = p; res.currency = meta(html, ['product:price:currency', 'og:price:currency', 'priceCurrency']) || res.currency; }
+    if (p) { res._src = 'meta'; res.price = p; res.currency = meta(html, ['product:price:currency', 'og:price:currency', 'priceCurrency']) || res.currency; }
   }
   if (!res.price) {
     const m = html.match(/itemprop=["']price["'][^>]*content=["']([^"']+)["']/i) || html.match(/content=["']([^"']+)["'][^>]*itemprop=["']price["']/i);
-    if (m) res.price = parsePrice(m[1]);
+    if (m) { res._src = 'itemprop'; res.price = parsePrice(m[1]); }
   }
   res.listPrice = res.listPrice || parsePrice(meta(html, ['product:original_price:amount', 'og:original_price:amount', 'product:regular_price:amount']));
   // Amazon : prix barré dans <span class="a-price a-text-price" data-a-strike="true">
@@ -165,7 +165,7 @@ function extract(html, url) {
     // Amazon affiche parfois les prix dans la devise du visiteur (serveur à l'étranger) : on lit la devise
     const pa = html.match(/"priceAmount"\s*:\s*([\d.]+)\s*,\s*"currencySymbol"\s*:\s*"([^"]*)"/);
     const m = pa || html.match(/"priceAmount"\s*:\s*([\d.]+)/) || html.match(/class=["']a-offscreen["'][^>]*>\s*(\d{1,5}(?:[.,]\d{2})?)\s*(?:€|&euro;)/i);
-    if (m) res.price = parsePrice(m[1]);
+    if (m) { res.price = parsePrice(m[1]); res._src = `amazon:${pa ? 'pa' : m[0].startsWith('"') ? 'amount' : 'offscreen'}`; res._raw = html.slice(Math.max(0, m.index - 160), m.index + 120); }
     if (pa && !/€|EUR/i.test(pa[2])) {
       const SYM = { '₹': 'INR', 'INR': 'INR', '$': 'USD', 'US$': 'USD', 'USD': 'USD', '£': 'GBP', 'GBP': 'GBP', 'CHF': 'CHF', 'zł': 'PLN', 'PLN': 'PLN', 'kr': 'SEK', 'SEK': 'SEK', '¥': 'JPY', 'JPY': 'JPY', 'CA$': 'CAD', 'CAD': 'CAD', 'A$': 'AUD', 'AUD': 'AUD' };
       const code = SYM[pa[2].trim()];
@@ -292,10 +292,17 @@ function keepFx(item, info) {
 // que s'il est confirmé à la vérification suivante.
 function guardPrice(item, info) {
   if (!info || !info.ok || !info.price || !item.price) return info;
-  const r = info.price / item.price;
+  // référence : la médiane des derniers relevés (une seule valeur aberrante ne la déplace pas)
+  const recent = [...(item.history || []).slice(-6).map((h) => h.p), item.price].filter((x) => x > 0).sort((a, b) => a - b);
+  const ref = recent[Math.floor(recent.length / 2)] || item.price;
+  const r = info.price / ref;
   if (r > 3 || r < 1 / 3) {
-    if (item.suspectPrice && Math.abs(item.suspectPrice - info.price) < 0.01) { delete item.suspectPrice; return info; }
-    item.suspectPrice = info.price;
+    // accepté seulement après 3 relevés identiques d'affilée (≈ 9 h) : un vrai changement de prix
+    const s = item.suspectPrice && typeof item.suspectPrice === 'object' ? item.suspectPrice : null;
+    const n = s && Math.abs(s.p - info.price) < 0.01 ? s.n + 1 : 1;
+    if (n >= 3) { delete item.suspectPrice; return info; }
+    item.suspectPrice = { p: info.price, n };
+    info.suspect = true;
     info.price = item.price;
     info.listPrice = item.listPrice || null;
     return info;

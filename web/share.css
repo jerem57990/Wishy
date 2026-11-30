@@ -47,3 +47,33 @@ body.gifting .sh { opacity: 0; transform: translateY(20px); }
 .gift.opening .gift-hint { display: none; }
 .gift-skip { position: fixed; top: max(14px, env(safe-area-inset-top)); right: 14px; background: rgba(255, 255, 255, .7); border-radius: 99px; padding: 6px 12px; font-weight: 700; font-size: 13px; z-index: 2; }
 .gift.done { opacity: 0; pointer-events: none; }
+
+/* Calendrier de l'Avent partagé */
+body.is-advent .sh-hero { background: linear-gradient(135deg, #0f5c3a, #17804f); color: #fff; }
+body.is-advent .sh-hero .sh-meta, body.is-advent .sh-kicker { color: rgba(255,255,255,.85); }
+body.is-advent .sh-brand { color: #fff; }
+.adv-share { list-style: none; padding: 0; margin: 18px 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 760px) { .adv-share { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.sdoor { width: 100%; aspect-ratio: 1 / 1.1; border-radius: 16px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; overflow: hidden; text-align: center; transition: transform .2s; }
+.sdoor .n { font: 800 28px var(--font-display); letter-spacing: -.03em; }
+.sdoor.locked { background: #e9ece9; color: #8a948d; cursor: default; }
+.sdoor.locked .lock { font-size: 14px; opacity: .7; }
+.sdoor.can { background: repeating-linear-gradient(45deg, #ffd21f, #ffd21f 10px, #ffdf55 10px, #ffdf55 20px); color: #17171c; box-shadow: 0 8px 18px -10px rgba(23,23,28,.5); }
+.sdoor.can .hint { font-size: 12px; font-weight: 700; background: #17171c; color: #fff; border-radius: 99px; padding: 3px 9px; }
+.sdoor.today { animation: doorPulse 1.6s ease-in-out infinite; }
+@keyframes doorPulse { 50% { transform: scale(1.04); box-shadow: 0 0 0 4px rgba(224,52,47,.35); } }
+.sdoor.opening { transform: perspective(500px) rotateY(-75deg); transform-origin: left center; transition: transform .4s ease-in; }
+.sdoor.shown { background: #fff; box-shadow: inset 0 0 0 1.5px #d7e3db; }
+.sdoor.shown .n { position: absolute; top: 6px; left: 9px; font-size: 16px; color: #17804f; }
+.sdoor .pic { width: 60%; aspect-ratio: 1; display: grid; place-items: center; font-size: 28px; margin-top: 8px; }
+.sdoor .pic img { width: 100%; height: 100%; object-fit: contain; }
+.sdoor .t { font-size: 11.5px; font-weight: 650; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.door-dlg { border: 0; padding: 0; background: transparent; max-width: min(420px, 92vw); }
+.door-dlg::backdrop { background: rgba(15, 92, 58, .55); backdrop-filter: blur(4px); }
+.dd-card { position: relative; background: #fff; border-radius: 26px; padding: 22px; text-align: center; animation: ddPop .45s cubic-bezier(.2,1.4,.4,1); }
+@keyframes ddPop { from { transform: scale(.6) rotate(-4deg); opacity: 0; } }
+.dd-card .wc { position: absolute; top: 12px; right: 12px; }
+.dd-day { margin: 0; font-weight: 800; color: #17804f; text-transform: uppercase; letter-spacing: .05em; font-size: 13px; }
+.dd-img { margin: 14px auto; width: 70%; aspect-ratio: 1; display: grid; place-items: center; font-size: 64px; }
+.dd-img img { width: 100%; height: 100%; object-fit: contain; }
+.dd-card h2 { margin: 0 0 4px; font: 800 22px var(--font-display); }

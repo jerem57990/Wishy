@@ -63,6 +63,7 @@
 
           <div class="lists-bar" id="listsBar"></div>
           <div class="list-head" id="listHead" hidden></div>
+          <div class="advent" id="advent" hidden></div>
 
           <div class="toolbar">
             <div class="chips" id="catChips" role="tablist"></div>
@@ -285,6 +286,17 @@
       <label>Note (facultatif)<input id="mNotes" type="text" maxlength="200" placeholder="Montant libre, à offrir pour Noël…" /></label>
       <div class="m-photo"><label class="file-btn btn-ghost small">Ajouter une photo<input type="file" id="mPhoto" accept="image/*" hidden /></label><img id="mPhotoPrev" alt="" hidden /></div>
       <div class="dlg-btns"><button value="cancel" class="btn-ghost" formnovalidate>Annuler</button><button value="ok" class="btn-sun">Créer</button></div>
+    </form>
+  </dialog>
+
+  <!-- Calendrier de l'Avent : choix d'un article pour une case -->
+  <dialog id="pickDlg" class="dlg pick-dlg">
+    <form method="dialog">
+      <h3 id="pickTitle">Jour 1</h3>
+      <p class="muted small">Choisis un article de ta wishlist, ou crée-en un.</p>
+      <input id="pickSearch" type="search" placeholder="Rechercher…" autocomplete="off" />
+      <ul class="pick-list" id="pickList"></ul>
+      <div class="dlg-btns"><button value="cancel" class="btn-ghost" formnovalidate>Fermer</button><button type="button" class="btn-sun" id="pickCreate">＋ Créer un article</button></div>
     </form>
   </dialog>
 

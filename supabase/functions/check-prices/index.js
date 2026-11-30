@@ -48,7 +48,21 @@ Deno.serve(async () => {
   async function work(row) {
     const it = { ...row.data };
     const now = new Date().toISOString();
-    const info = guardPrice(it, keepFx(it, await fetchProduct(it.url)));
+    const raw = await fetchProduct(it.url);
+    const seen = raw.price;
+    const info = guardPrice(it, keepFx(it, raw));
+    // relevé aberrant : on garde une trace pour comprendre d'où il vient
+    if (info.suspect) {
+      let ctx = String(raw._raw || '');
+      try {
+        // on relit la page pour retrouver où ce prix apparaît
+        const html = await (await fetch(it.url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36', 'Accept-Language': 'fr-FR,fr;q=0.9', Cookie: 'i18n-prefs=EUR; lc-acbfr=fr_FR' } })).text();
+        const needles = [String(seen), String(seen).replace('.', ','), Number(seen).toFixed(2).replace('.', ',')];
+        const at = needles.map((n) => html.indexOf(n)).filter((i) => i >= 0).sort((x, y) => x - y)[0];
+        ctx += ` || len=${html.length} || ` + (at != null ? html.slice(Math.max(0, at - 300), at + 200) : html.slice(0, 400));
+      } catch (e) { ctx += ' || refetch: ' + e.message; }
+      await sb.from('price_debug').insert({ item_id: row.id, url: it.url, price_seen: seen, price_kept: it.price, src: raw._src || null, raw: ctx.slice(0, 1500), currency: raw.currency || null, status: raw.status || null }).then(() => {}, () => {});
+    }
     if (info.ok && info.price) {
       if (row.needs_fetch) {
         if (!it.titleEdited && info.title) it.title = info.title;

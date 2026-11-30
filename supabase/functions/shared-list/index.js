@@ -34,5 +34,20 @@ Deno.serve(async (req) => {
       return it;
     });
   const updatedAt = [list.updated_at, ...(rows || []).map((r) => r.updated_at)].sort().pop();
+  if (list.data.advent) {
+    // Calendrier de l'Avent : une case ne se dévoile qu'à sa date (heure de Paris), sans prix ni lien
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date()).map((x) => [x.type, +x.value]));
+    const year = list.data.advent.year || parts.year;
+    const opened = (d) => parts.year > year || (parts.year === year && parts.month === 12 && parts.day >= d);
+    const byId = new Map((rows || []).map((r) => [r.id, r]));
+    const doors = Array.from({ length: 24 }, (_, i) => i + 1).map((d) => {
+      const r = byId.get((list.data.advent.days || {})[d]);
+      if (!r) return { day: d, empty: true, open: opened(d) };
+      if (!opened(d)) return { day: d, open: false };
+      const it = Object.fromEntries(['title', 'image', 'brand', 'store', 'category', 'notes', 'size'].filter((k) => r.data[k]).map((k) => [k, r.data[k]]));
+      return { day: d, open: true, item: it };
+    });
+    return json({ ok: true, name: list.data.name || 'Calendrier de l\'Avent', updatedAt, advent: { year, today: { year: parts.year, month: parts.month, day: parts.day }, doors }, items: [] }, 200);
+  }
   return json({ ok: true, name: list.data.name || 'Wishlist', updatedAt, items }, 200);
 });

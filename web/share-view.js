@@ -49,12 +49,65 @@ function render() {
 
 $('#shFilters').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (b) { cat = b.dataset.cat; render(); } });
 
+// ---------- Calendrier de l'Avent partagé ----------
+const ADVENT_ORDER = [7, 18, 3, 22, 11, 1, 15, 24, 9, 5, 20, 13, 2, 17, 10, 23, 6, 14, 19, 4, 12, 21, 8, 16];
+function renderAdvent(data) {
+  const { year, today, doors } = data.advent;
+  document.title = `${data.name} · Wishy`;
+  document.body.classList.add('is-advent');
+  $('.sh-kicker').textContent = `🎄 Calendrier de l'Avent ${year}`;
+  $('#shTitle').textContent = data.name;
+  const key = `wishy-advent-${token}`;
+  let seen = {};
+  try { seen = JSON.parse(localStorage.getItem(key) || '{}'); } catch { /* navigation privée */ }
+  const nOpen = doors.filter((d) => d.open).length;
+  const before = today.month !== 12 && today.year <= year;
+  $('#shMeta').textContent = before ? `Première case le 1er décembre · encore ${Math.max(1, Math.ceil((new Date(year, 11, 1) - new Date()) / 864e5))} jour(s) de patience` : nOpen >= 24 ? 'Toutes les cases sont ouvertes. Joyeux Noël !' : `Case du jour : le ${Math.min(24, today.day)} · une nouvelle surprise chaque matin`;
+  const draw = () => {
+    $('#shGrid').className = 'adv-share';
+    $('#shGrid').innerHTML = ADVENT_ORDER.map((n) => {
+      const d = doors[n - 1];
+      const shown = d.open && seen[n];
+      const cls = ['sdoor', d.open ? 'can' : 'locked', shown ? 'shown' : '', d.open && !shown && n === today.day && today.month === 12 ? 'today' : ''].join(' ');
+      let inner = `<span class="n">${n}</span>`;
+      if (!d.open) inner += '<span class="lock">🔒</span>';
+      else if (!shown) inner += '<span class="hint">Ouvrir</span>';
+      else if (d.empty) inner += '<span class="t">Surprise à venir… ✨</span>';
+      else inner += `<span class="pic">${d.item.image ? `<img src="${esc(d.item.image)}" alt="" referrerpolicy="no-referrer">` : (CATS[d.item.category] || CATS.autre)[1]}</span><span class="t">${esc(d.item.title)}</span>`;
+      return `<li><button class="${cls}" data-door="${n}" ${d.open ? '' : 'disabled'} aria-label="Case ${n}${d.open ? '' : ' (pas encore)'}">${inner}</button></li>`;
+    }).join('');
+  };
+  draw();
+  $('#shGrid').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-door]');
+    if (!b || b.disabled) return;
+    const n = +b.dataset.door, d = doors[n - 1];
+    if (!seen[n]) {
+      seen[n] = 1;
+      try { localStorage.setItem(key, JSON.stringify(seen)); } catch { /* ignoré */ }
+      b.classList.add('opening');
+      setTimeout(draw, 420);
+      if (d.item) setTimeout(() => showDoor(n, d.item), 450);
+    } else if (d.item) showDoor(n, d.item);
+  });
+}
+function showDoor(n, it) {
+  let dlg = $('#doorDlg');
+  if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'doorDlg'; dlg.className = 'door-dlg'; document.body.append(dlg); dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-x]')) dlg.close(); }); }
+  const c = CATS[it.category] || CATS.autre;
+  dlg.innerHTML = `<div class="dd-card"><button class="wc" data-x aria-label="Fermer">✕</button><p class="dd-day">${n} décembre</p>
+    <div class="dd-img">${it.image ? `<img src="${esc(it.image)}" alt="" referrerpolicy="no-referrer">` : `<span>${c[1]}</span>`}</div>
+    <h2>${esc(it.title)}</h2>${it.brand || it.store ? `<p class="sh-store">${esc(it.brand || it.store)}</p>` : ''}${it.notes ? `<p class="sh-note">${esc(it.notes)}</p>` : ''}</div>`;
+  dlg.showModal();
+}
+
 const token = new URLSearchParams(location.search).get('l');
 try {
   if (!token) throw new Error('Lien de partage incomplet.');
   const r = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/shared-list?l=${encodeURIComponent(token)}`);
   const data = await r.json();
   if (!data.ok) throw new Error(data.error || 'Liste introuvable.');
+  if (data.advent) { renderAdvent(data); throw null; }
   items = data.items;
   document.title = `${data.name} · Wishy`;
   $('#shTitle').textContent = data.name;
@@ -68,7 +121,9 @@ try {
   if (!seen && items.length) { document.body.classList.add('gifting'); playGift({ title: data.name, onDone: () => document.body.classList.remove('gifting') }); }
   if (!items.length) { $('#shEmpty').hidden = false; $('#shEmpty').textContent = 'Cette liste est vide pour le moment.'; }
 } catch (e) {
+  if (e === null) { /* calendrier de l'Avent affiché */ } else {
   $('#shTitle').textContent = 'Liste indisponible';
   $('#shEmpty').hidden = false;
   $('#shEmpty').textContent = e.message;
+  }
 }
