@@ -643,3 +643,9 @@ body.maxed .drawer { inset: 0; border-radius: 0; }
 .pick-list b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pick-list small { color: var(--muted); font-size: 12px; }
 @media (max-width: 700px) { .adv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .adv-stats b { font-size: 22px; } }
+
+/* Correction manuelle du prix */
+.price-pen { width: 34px; height: 34px; border-radius: 99px; display: inline-grid; place-items: center; background: var(--cloud); align-self: center; }
+.price-pen svg { width: 16px; height: 16px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.price-lock { margin: 8px 0 0; font-size: 13px; color: var(--muted); background: #fff8dc; border-radius: 12px; padding: 8px 12px; }
+.price-lock .linkish { font-weight: 700; }

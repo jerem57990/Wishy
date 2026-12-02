@@ -216,7 +216,7 @@ const api = {
   },
   async setLists(lists) { db.lists = Array.isArray(lists) ? lists : []; save({ silent: true }); return { ok: true }; },
   async deleteItem(id) { db.items = db.items.filter((i) => i.id !== id); save({ silent: true }); return { ok: true }; },
-  async refreshItem(id) { const it = db.items.find((i) => i.id === id); if (it && !it.manual && it.url) { await checkItem(it); save({ silent: true }); } return { ok: true, item: it }; },
+  async refreshItem(id) { const it = db.items.find((i) => i.id === id); if (it && !it.manual && !it.priceManual && it.url) { await checkItem(it); save({ silent: true }); } return { ok: true, item: it }; },
   async addAlt(id, url) {
     const it = db.items.find((i) => i.id === id);
     if (!it) return { ok: false };
@@ -245,7 +245,7 @@ const api = {
     emit('checking', true);
     let n = 0;
     try {
-      for (const it of db.items.filter((i) => i.status === 'wish' && !i.manual && i.url)) { await checkItem(it); n++; }
+      for (const it of db.items.filter((i) => i.status === 'wish' && !i.manual && !i.priceManual && i.url)) { await checkItem(it); n++; }
       db.lastGlobalCheck = new Date().toISOString();
       save({ silent: true });
     } finally { emit('checking', false); }

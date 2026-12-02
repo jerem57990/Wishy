@@ -756,13 +756,15 @@ function openDrawer(id, refreshOnly = false) {
     <div class="d-body">
       <div class="d-store"><span>${c.emoji} ${c.label}</span><span>·</span>${it.store ? `<span>${esc(it.store)}</span><span>·</span>` : ''}<span>${it.manual ? 'créé à la main' : `vérifié ${ago(it.lastCheck)}`}</span></div>
       <label class="d-title-wrap"><span class="sr">Nom de l'article</span><textarea class="d-title" id="dTitle" rows="1" spellcheck="false" title="Clique pour renommer">${esc(it.title)}</textarea><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg></label>
-      <div class="d-price">${it.manual ? `<input type="number" step="0.01" min="0" id="dEditPrice" class="price-edit" value="${it.price ?? ''}" placeholder="Prix €" aria-label="Prix" /><span class="muted">€</span>` : it.price == null ? `<input type="number" step="0.01" id="dManualPrice" placeholder="Prix €" aria-label="Saisir le prix" />` : `<strong>${eur(best?.price)}</strong>`}
+      <div class="d-price">${it.manual ? `<input type="number" step="0.01" min="0" id="dEditPrice" class="price-edit" value="${it.price ?? ''}" placeholder="Prix €" aria-label="Prix" /><span class="muted">€</span>` : it.price == null ? `<input type="number" step="0.01" id="dManualPrice" placeholder="Prix €" aria-label="Saisir le prix" />` : ui.editPrice === it.id ? `<input type="number" step="0.01" min="0" id="dFixPrice" class="price-edit" value="${it.price ?? ''}" aria-label="Prix réel" /><span class="muted">€</span>` : `<strong>${eur(best?.price)}</strong><button class="price-pen" data-act="editprice" title="Corriger le prix" aria-label="Corriger le prix"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg></button>`}
         ${d ? `<s class="muted">${eur(d.from)}</s><span class="pill drop">−${d.pct} %${d.onSite ? ' sur le site' : ''}</span>` : ''}${atTarget(it) ? '<span class="pill target">Prix cible atteint</span>' : ''}</div>
+      ${it.priceManual && !it.manual ? `<p class="price-lock">✎ Prix saisi à la main : le suivi automatique de cet article est en pause. <button class="linkish" data-act="unlockprice">Reprendre le suivi</button></p>` : ''}
+      ${ui.editPrice === it.id ? '<p class="muted" style="font-size:13px;margin-top:6px">Tape le bon prix puis valide. Wishy arrêtera de le relire sur le site pour ne plus l\'écraser.</p>' : ''}
       ${it.fetchError && it.price == null ? `<p class="muted" style="font-size:13px;margin-top:6px">Le site n'a pas laissé lire le prix automatiquement. Saisis-le une fois ; Wishy réessaiera à chaque vérification.</p>` : ''}
       <div class="d-actions">
         ${it.status === 'wish' ? '<button class="btn-sun" data-act="buy">Marquer comme acheté</button>' : `<span class="pill bought">Acheté le ${new Date(it.boughtAt).toLocaleDateString('fr-FR')} · ${eur(it.boughtPrice)}</span>`}
         ${it.url ? `<button class="btn-ghost" data-act="open">Ouvrir ${best && best.store !== it.store ? 'le moins cher' : 'la boutique'}</button>` : ''}
-        ${it.manual ? '' : '<button class="btn-ghost" data-act="refresh"><span class="spin"></span>Actualiser</button>'}
+        ${it.manual || it.priceManual ? '' : '<button class="btn-ghost" data-act="refresh"><span class="spin"></span>Actualiser</button>'}
       </div>
 
       ${isJersey(it) ? jerseySectionHTML(it) : ''}
@@ -957,6 +959,7 @@ async function pickScent(it, id) {
 }
 
 function closeDrawer() {
+  ui.editPrice = null;
   jersey3d.handle?.dispose(); jersey3d.handle = null;
   disposeScent();
   ui.cmpScent = null;
@@ -1141,6 +1144,8 @@ $('#drawer').addEventListener('click', async (e) => {
   }
   if (e.target.closest('[data-sact="lookup"]')) { lookupScent(it); return; }
   const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'editprice') { ui.editPrice = it.id; openDrawer(it.id, true); requestAnimationFrame(() => { const f = $('#dFixPrice'); f?.focus(); f?.select(); }); return; }
+  if (act === 'unlockprice') { await update(it.id, { priceManual: false }); toast('Suivi du prix réactivé'); return; }
   if (act === 'open') api.open(bestPrice(it)?.url || it.url);
   if (act === 'refresh') {
     const b = e.target.closest('button'); b.classList.add('is-checking'); b.disabled = true;
@@ -1199,6 +1204,16 @@ $('#drawer').addEventListener('change', (e) => {
   if (e.target.id === 'scentPick') { const it = db.items.find((i) => i.id === id); if (it) pickScent(it, e.target.value); }
   if (e.target.id === 'dTryImg') update(id, { tryonImage: e.target.value.trim() || null });
   if (e.target.id === 'dManualPrice' && e.target.value) update(id, { price: +e.target.value });
+  if (e.target.id === 'dFixPrice') {
+    const it = db.items.find((i) => i.id === id);
+    const v = Math.round(+e.target.value * 100) / 100;
+    ui.editPrice = null;
+    if (!it || !(v > 0) || v === it.price) { openDrawer(id, true); return; }
+    // le prix corrigé remplace le dernier relevé erroné et met le suivi automatique en pause
+    // les relevés précédents étaient faux : l'historique repart du bon prix (pas de fausse promo)
+    const history = [{ d: new Date().toISOString(), p: v }];
+    update(id, { price: v, priceManual: true, history, listPrice: null, lastDrop: null }).then(() => toast('Prix corrigé'));
+  }
   if (e.target.id === 'dEditPrice') update(id, { price: e.target.value === '' ? null : Math.round(+e.target.value * 100) / 100 });
   if (e.target.id === 'dEditStore') update(id, { store: e.target.value.trim() || null });
   if (e.target.id === 'dEditUrl') { const v = e.target.value.trim(); update(id, { url: /^https?:\/\//i.test(v) ? v : null }); }

@@ -187,8 +187,15 @@ function extract(html, url) {
   }
   // Heuristique de dernier recours : premier montant en € "visible" proche du mot prix
   if (!res.price && !/amazon\./i.test(url)) {
-    const m = html.match(/(?:prix|price)[^<]{0,80}?(\d{1,5}(?:[.,]\d{2})?)\s?(?:€|&euro;|EUR)/i);
-    if (m) res.price = parsePrice(m[1]);
+    // dernier recours, en ignorant les montants de livraison, de seuil ou de frais (« livraison gratuite dès 39,90 € »)
+    const re = /(?:prix|price)([^<]{0,80}?)(\d{1,5}(?:[.,]\d{2})?)\s?(?:€|&euro;|EUR)/gi;
+    let m;
+    while ((m = re.exec(html))) {
+      if (/livraison|shipping|gratuit|free|dès|des |à partir|frais|offert|minimum|seuil|retour/i.test(m[1] + html.slice(Math.max(0, m.index - 20), m.index).replace(/.*>/s, ""))) continue;
+      res.price = parsePrice(m[2]);
+      res._src = 'heuristic';
+      break;
+    }
   }
 
   if (!res.listPrice) res.listPrice = strikeNearPrice(html, res.price);

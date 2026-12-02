@@ -227,7 +227,7 @@ async function checkPrices(manual = false) {
   if (win) win.webContents.send('checking', true);
   let n = 0;
   try {
-    for (const item of db.items.filter((i) => i.status === 'wish' && !i.manual && i.url)) {
+    for (const item of db.items.filter((i) => i.status === 'wish' && !i.manual && !i.priceManual && i.url)) {
       await checkItem(item);
       n++;
       await sleep(1200); // on reste poli avec les sites
@@ -313,7 +313,7 @@ function registerIpc() {
     return { ok: true, item: it };
   });
   ipcMain.handle('item:delete', (_, id) => { db.items = db.items.filter((i) => i.id !== id); save(); return { ok: true }; });
-  ipcMain.handle('item:refresh', async (_, id) => { const it = db.items.find((i) => i.id === id); if (it && !it.manual && it.url) { await checkItem(it); save(); } return { ok: true, item: it }; });
+  ipcMain.handle('item:refresh', async (_, id) => { const it = db.items.find((i) => i.id === id); if (it && !it.manual && !it.priceManual && it.url) { await checkItem(it); save(); } return { ok: true, item: it }; });
   ipcMain.handle('item:addAlt', async (_, id, url) => {
     const it = db.items.find((i) => i.id === id);
     if (!it) return { ok: false };
