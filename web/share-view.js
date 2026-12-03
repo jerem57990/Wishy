@@ -40,7 +40,8 @@ function card(it) {
 
 function render() {
   const list = cat === 'all' ? items : items.filter((i) => (i.category || 'autre') === cat);
-  $('#shGrid').innerHTML = list.map(card).join('');
+  // un article mal formé ne doit jamais empêcher d'afficher le reste de la liste
+  $('#shGrid').innerHTML = list.map((it) => { try { return card(it); } catch (e) { console.warn(e); return ''; } }).join('');
   const counts = items.reduce((m, i) => ((m[i.category || 'autre'] = (m[i.category || 'autre'] || 0) + 1), m), {});
   const keys = Object.keys(counts);
   $('#shFilters').innerHTML = keys.length > 1 ? [['all', 'Tout', '', items.length], ...keys.map((k) => [k, (CATS[k] || CATS.autre)[0], (CATS[k] || CATS.autre)[1], counts[k]])]

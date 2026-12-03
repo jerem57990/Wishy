@@ -28,6 +28,9 @@ Deno.serve(async (req) => {
       // prix le plus bas parmi les autres boutiques suivies
       const alt = (r.data.alternatives || []).filter((a) => a.price && (!it.price || a.price < it.price)).sort((a, b) => a.price - b.price)[0];
       if (alt) it.best = { price: alt.price, store: alt.store, url: alt.url };
+      // article sans prix (carte cadeau…) : les anciennes versions de la page, gardées en cache par
+      // certaines apps (Snapchat…), plantaient faute de « best » ; on le fournit sans prix
+      else if (it.price == null) it.best = { store: it.store || null, url: it.url || null };
       // plus haut prix observé, pour afficher les baisses
       const seen = Math.max(r.data.price || 0, ...(r.data.history || []).map((h) => h.p || 0));
       if (seen > (it.price || 0)) it.seenHigh = seen;
