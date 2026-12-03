@@ -15,7 +15,7 @@ let items = [], cat = 'all';
 function card(it) {
   const c = CATS[it.category] || CATS.autre;
   const price = it.best?.price && it.best.price < (it.price || Infinity) ? it.best.price : it.price;
-  const where = it.best?.price === price ? it.best : { store: it.store, url: it.url };
+  const where = it.best && it.best.price === price ? it.best : { store: it.store, url: it.url };
   const ref = Math.max(it.listPrice || 0, it.seenHigh || 0);
   const pct = ref && price && ref > price ? Math.round((1 - price / ref) * 100) : 0;
   const j = it.jersey || {};
@@ -33,7 +33,7 @@ function card(it) {
       <p class="sh-price">${eur(price)}${pct ? ` <s>${eur(ref)}</s> <span class="pill drop">−${pct} %</span>` : ''}</p>
       ${facts.length ? `<p class="sh-facts">${facts.join(' · ')}</p>` : ''}
       ${it.notes ? `<p class="sh-note">${esc(it.notes)}</p>` : ''}
-      <a class="btn-sun sh-go" href="${esc(safeUrl(where.url))}" target="_blank" rel="noopener noreferrer">Voir chez ${esc(where.store || 'la boutique')}</a>
+      ${safeUrl(where.url) !== '#' ? `<a class="btn-sun sh-go" href="${esc(safeUrl(where.url))}" target="_blank" rel="noopener noreferrer">Voir chez ${esc(where.store || 'la boutique')}</a>` : ''}
     </div>
   </li>`;
 }
@@ -111,7 +111,7 @@ try {
   items = data.items;
   document.title = `${data.name} · Wishy`;
   $('#shTitle').textContent = data.name;
-  const total = items.filter((i) => i.status !== 'bought').reduce((s, i) => s + (Math.min(i.price || Infinity, i.best?.price || Infinity) || 0), 0);
+  const total = items.filter((i) => i.status !== 'bought').reduce((s, i) => { const v = Math.min(i.price || Infinity, i.best?.price || Infinity); return s + (isFinite(v) ? v : 0); }, 0);
   $('#shMeta').textContent = `${items.length} article${items.length > 1 ? 's' : ''} · ${eur(isFinite(total) ? total : 0)} · mise à jour le ${new Date(data.updatedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`;
   render();
   // ouverture du cadeau, une fois par liste et par appareil
