@@ -12,6 +12,14 @@ fs.mkdirSync(path.join(out, 'vendor'), { recursive: true });
 // 1. Interface commune (src/) + fichiers web
 fs.cpSync(path.join(root, 'src'), out, { recursive: true });
 fs.cpSync(path.join(root, 'web'), out, { recursive: true });
+
+// Page de partage : numéro de version dans les liens pour que les navigateurs intégrés
+// (Snapchat, Instagram…) qui gardent tout en cache chargent bien la dernière version
+{
+  const v = Date.now().toString(36);
+  const f = path.join(out, 'share.html');
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/(href|src)="(styles\.css|share\.css|share-view\.js)"/g, `$1="$2?v=${v}"`));
+}
 fs.copyFileSync(path.join(root, 'sync-core.mjs'), path.join(out, 'sync-core.mjs'));
 fs.mkdirSync(path.join(out, 'assets'), { recursive: true });
 fs.copyFileSync(path.join(root, 'assets', 'icon.png'), path.join(out, 'assets', 'icon.png'));
