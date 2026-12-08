@@ -649,3 +649,8 @@ body.maxed .drawer { inset: 0; border-radius: 0; }
 .price-pen svg { width: 16px; height: 16px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .price-lock { margin: 8px 0 0; font-size: 13px; color: var(--muted); background: #fff8dc; border-radius: 12px; padding: 8px 12px; }
 .price-lock .linkish { font-weight: 700; }
+
+/* Photo modifiable dans la fiche */
+.img-tools { position: absolute; left: 14px; bottom: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+.img-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 99px; background: rgba(255,255,255,.92); box-shadow: 0 4px 14px -6px rgba(23,23,28,.35); font-size: 13px; font-weight: 650; color: var(--ink); cursor: pointer; backdrop-filter: blur(6px); }
+.img-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }

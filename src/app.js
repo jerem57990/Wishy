@@ -752,7 +752,12 @@ function openDrawer(id, refreshOnly = false) {
   const piece = pieceOf(it);
 
   $('#drawerBody').innerHTML = `
-    <div class="d-img">${it.image ? `<img src="${esc(it.image)}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith('${c.emoji}')">` : c.emoji}</div>
+    <div class="d-img">${it.image ? `<img src="${esc(it.image)}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith('${c.emoji}')">` : c.emoji}
+      <div class="img-tools">
+        <label class="img-btn" title="Choisir une photo depuis l'appareil"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>${it.image ? 'Changer la photo' : 'Ajouter une photo'}</span><input type="file" id="dImgFile" accept="image/*" hidden /></label>
+        ${it.imageOrig ? '<button class="img-btn" data-act="imgreset" title="Remettre la photo de la boutique"><span>Photo d\'origine</span></button>' : ''}
+      </div>
+    </div>
     <div class="d-body">
       <div class="d-store"><span>${c.emoji} ${c.label}</span><span>·</span>${it.store ? `<span>${esc(it.store)}</span><span>·</span>` : ''}<span>${it.manual ? 'créé à la main' : `vérifié ${ago(it.lastCheck)}`}</span></div>
       <label class="d-title-wrap"><span class="sr">Nom de l'article</span><textarea class="d-title" id="dTitle" rows="1" spellcheck="false" title="Clique pour renommer">${esc(it.title)}</textarea><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg></label>
@@ -1144,6 +1149,7 @@ $('#drawer').addEventListener('click', async (e) => {
   }
   if (e.target.closest('[data-sact="lookup"]')) { lookupScent(it); return; }
   const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'imgreset') { await update(it.id, { image: it.imageOrig, imageOrig: null, imageEdited: false }); toast('Photo d\'origine remise'); return; }
   if (act === 'editprice') { ui.editPrice = it.id; openDrawer(it.id, true); requestAnimationFrame(() => { const f = $('#dFixPrice'); f?.focus(); f?.select(); }); return; }
   if (act === 'unlockprice') { await update(it.id, { priceManual: false }); toast('Suivi du prix réactivé'); return; }
   if (act === 'open') api.open(bestPrice(it)?.url || it.url);
@@ -1218,6 +1224,16 @@ $('#drawer').addEventListener('change', (e) => {
   if (e.target.id === 'dEditStore') update(id, { store: e.target.value.trim() || null });
   if (e.target.id === 'dEditUrl') { const v = e.target.value.trim(); update(id, { url: /^https?:\/\//i.test(v) ? v : null }); }
   if (e.target.id === 'dEditPhoto' && e.target.files[0]) photoToDataUrl(e.target.files[0]).then((img) => img && update(id, { image: img }));
+  if (e.target.id === 'dImgFile' && e.target.files[0]) {
+    const it = db.items.find((i) => i.id === id);
+    photoToDataUrl(e.target.files[0]).then((img) => {
+      if (!img) return toast('Image illisible', 'err');
+      // on garde la photo de la boutique pour pouvoir y revenir
+      const patch = { image: img, imageEdited: true };
+      if (it && !it.manual && !it.imageOrig && it.image && !String(it.image).startsWith('data:')) patch.imageOrig = it.image;
+      update(id, patch).then(() => toast('Photo mise à jour'));
+    });
+  }
 });
 $('#drawer').addEventListener('submit', async (e) => {
   if (e.target.id !== 'altForm') return;
@@ -1345,7 +1361,6 @@ function manualSectionHTML(it) {
   return `<div class="d-section"><h4>Détails</h4><div class="d-grid">
     <label class="field">Boutique / enseigne<input id="dEditStore" value="${esc(it.store || '')}" placeholder="Fnac, Sephora…" /></label>
     <label class="field">Lien (facultatif)<input id="dEditUrl" value="${esc(it.url || '')}" placeholder="https://…" inputmode="url" /></label>
-    <div class="field" style="grid-column:1/-1">Photo<label class="file-btn btn-ghost small">Changer la photo<input type="file" id="dEditPhoto" accept="image/*" hidden /></label></div>
   </div><p class="fineprint">Article créé à la main : son prix n'est pas suivi automatiquement.</p></div>`;
 }
 // Photo réduite (600 px max) pour rester légère dans la synchro
