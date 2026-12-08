@@ -12,8 +12,20 @@ const isStandalone = () => window.navigator.standalone === true || matchMedia('(
 // Service worker (hors-ligne + notifications)
 let swReg = null;
 if ('serviceWorker' in navigator) {
-  swReg = await navigator.serviceWorker.register('./sw.js').catch(() => null);
+  swReg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => null);
   navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'open-item') location.hash = 'item=' + e.data.id; });
+  // Mises à jour : dès qu'une nouvelle version prend le relais, on recharge la page une fois,
+  // et on vérifie s'il y en a une à chaque retour dans l'app (l'iPhone la garde souvent ouverte en arrière-plan)
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloaded) return;
+    reloaded = true;
+    location.reload();
+  });
+  const checkUpdate = () => swReg?.update().catch(() => {});
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+  setInterval(checkUpdate, 30 * 60 * 1000);
 }
 
 // ---------- Connexion ----------
