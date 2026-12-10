@@ -74,7 +74,11 @@ function renderAdvent(data) {
       if (!d.open) inner += '<span class="lock">🔒</span>';
       else if (!shown) inner += '<span class="hint">Ouvrir</span>';
       else if (d.empty) inner += '<span class="t">Surprise à venir… ✨</span>';
-      else inner += `<span class="pic">${d.item.image ? `<img src="${esc(d.item.image)}" alt="" referrerpolicy="no-referrer">` : (CATS[d.item.category] || CATS.autre)[1]}</span><span class="t">${esc(d.item.title)}</span>`;
+      else {
+        const its = d.items || [d.item];
+        const pic = (i) => `<span class="pic">${i.image ? `<img src="${esc(i.image)}" alt="" referrerpolicy="no-referrer">` : (CATS[i.category] || CATS.autre)[1]}</span>`;
+        inner += its.length > 1 ? `<span class="pics">${its.slice(0, 4).map(pic).join('')}</span><span class="t">Panier garni · ${its.length}</span>` : `${pic(its[0])}<span class="t">${esc(its[0].title)}</span>`;
+      }
       return `<li><button class="${cls}" data-door="${n}" ${d.open ? '' : 'disabled'} aria-label="Case ${n}${d.open ? '' : ' (pas encore)'}">${inner}</button></li>`;
     }).join('');
   };
@@ -88,17 +92,20 @@ function renderAdvent(data) {
       try { localStorage.setItem(key, JSON.stringify(seen)); } catch { /* ignoré */ }
       b.classList.add('opening');
       setTimeout(draw, 420);
-      if (d.item) setTimeout(() => showDoor(n, d.item), 450);
-    } else if (d.item) showDoor(n, d.item);
+      if (d.item) setTimeout(() => showDoor(n, d.items || [d.item]), 450);
+    } else if (d.item) showDoor(n, d.items || [d.item]);
   });
 }
-function showDoor(n, it) {
+function showDoor(n, its) {
   let dlg = $('#doorDlg');
   if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'doorDlg'; dlg.className = 'door-dlg'; document.body.append(dlg); dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-x]')) dlg.close(); }); }
-  const c = CATS[it.category] || CATS.autre;
-  dlg.innerHTML = `<div class="dd-card"><button class="wc" data-x aria-label="Fermer">✕</button><p class="dd-day">${n} décembre</p>
-    <div class="dd-img">${it.image ? `<img src="${esc(it.image)}" alt="" referrerpolicy="no-referrer">` : `<span>${c[1]}</span>`}</div>
-    <h2>${esc(it.title)}</h2>${it.brand || it.store ? `<p class="sh-store">${esc(it.brand || it.store)}</p>` : ''}${it.notes ? `<p class="sh-note">${esc(it.notes)}</p>` : ''}</div>`;
+  const one = (it) => {
+    const c = CATS[it.category] || CATS.autre;
+    return `<div class="dd-img">${it.image ? `<img src="${esc(it.image)}" alt="" referrerpolicy="no-referrer">` : `<span>${c[1]}</span>`}</div>
+      <h2>${esc(it.title)}</h2>${it.brand || it.store ? `<p class="sh-store">${esc(it.brand || it.store)}</p>` : ''}${it.notes ? `<p class="sh-note">${esc(it.notes)}</p>` : ''}`;
+  };
+  dlg.innerHTML = `<div class="dd-card"><button class="wc" data-x aria-label="Fermer">✕</button><p class="dd-day">${n} décembre${its.length > 1 ? ' · panier garni' : ''}</p>
+    ${its.length > 1 ? `<div class="dd-basket">${its.map((it) => `<div class="dd-b">${one(it)}</div>`).join('')}</div>` : one(its[0])}</div>`;
   dlg.showModal();
 }
 

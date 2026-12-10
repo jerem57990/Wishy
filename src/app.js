@@ -1097,12 +1097,16 @@ $('#pickList').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-pick]');
   if (!b || !adventPick) return;
   const L = (db.lists || []).find((l) => l.id === adventPick.list);
-  // un même cadeau n'occupe qu'une case : on libère l'ancienne
-  const prev = Object.entries(L.advent.days || {}).find(([d, id]) => id === b.dataset.pick && +d !== adventPick.day);
-  if (prev) await setAdventDay(L.id, +prev[0], null);
-  await setAdventDay(adventPick.list, adventPick.day, b.dataset.pick);
+  const id = b.dataset.pick;
+  if (dayIds(L, adventPick.day).includes(id)) await removeFromAdventDay(L.id, adventPick.day, id);
+  else {
+    // un même cadeau n'est que dans une case : on le retire de l'ancienne
+    const prev = adventDayOf(L, id);
+    if (prev && prev !== adventPick.day) await removeFromAdventDay(L.id, prev, id);
+    await addToAdventDay(L.id, adventPick.day, id);
+  }
   haptic();
-  $('#pickDlg').close();
+  renderPicker();
 });
 $('#pickCreate').addEventListener('click', () => { const p = adventPick; $('#pickDlg').close(); openManual(p.list, p.day); });
 $('#styleTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-style]'); if (b) switchStyle(b.dataset.style); });
@@ -1253,7 +1257,9 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- Calendrier de l'Avent : une liste avec 24 cases ----------
 const adventYear = () => { const n = new Date(); return n.getMonth() === 11 && n.getDate() > 24 ? n.getFullYear() + 1 : n.getFullYear(); };
-const adventDayOf = (L, id) => { const e = Object.entries(L.advent?.days || {}).find(([, v]) => v === id); return e ? +e[0] : null; };
+// une case contient un article (ancien format) ou un panier garni : on lit toujours une liste d'identifiants
+const dayIds = (L, d) => { const v = L.advent?.days?.[d]; return v ? [].concat(v) : []; };
+const adventDayOf = (L, id) => { const e = Object.keys(L.advent?.days || {}).find((d) => dayIds(L, d).includes(id)); return e ? +e : null; };
 async function newAdvent() {
   const name = await askText('Calendrier de l\'Avent', 'Pour qui ? (nom du calendrier)', 'Calendrier de l\'Avent', 'Créer le calendrier');
   if (!name) return null;
@@ -1262,21 +1268,25 @@ async function newAdvent() {
   toast('Calendrier créé : touche une case pour y mettre un cadeau');
   return L;
 }
-async function setAdventDay(listId, day, itemId) {
+/** Modifie le contenu d'une case : fn reçoit la liste des articles de la case et renvoie la nouvelle */
+async function editAdventDay(listId, day, fn) {
   const lists = (db.lists || []).map((l) => {
     if (l.id !== listId) return l;
     const days = { ...(l.advent?.days || {}) };
-    const old = days[day];
-    if (itemId) days[day] = itemId; else delete days[day];
-    let itemIds = [...l.itemIds];
-    if (itemId && !itemIds.includes(itemId)) itemIds.push(itemId);
-    // l'ancien cadeau quitte la liste s'il n'est plus dans aucune case
-    if (old && old !== itemId && !Object.values(days).includes(old)) itemIds = itemIds.filter((x) => x !== old);
+    const ids = [...new Set(fn(dayIds(l, day)))];
+    if (ids.length) days[day] = ids; else delete days[day];
+    // la liste contient exactement les articles placés dans les cases
+    const all = new Set(Object.keys(days).flatMap((d) => [].concat(days[d])));
+    const itemIds = [...l.itemIds.filter((x) => all.has(x)), ...[...all].filter((x) => !l.itemIds.includes(x))];
     return { ...l, itemIds, advent: { ...(l.advent || { year: adventYear() }), days } };
   });
   await saveLists(lists);
   render();
 }
+const setAdventDay = (listId, day, itemId) => editAdventDay(listId, day, () => (itemId ? [itemId] : []));
+const addToAdventDay = (listId, day, itemId) => editAdventDay(listId, day, (ids) => [...ids, itemId]);
+const removeFromAdventDay = (listId, day, itemId) => editAdventDay(listId, day, (ids) => ids.filter((x) => x !== itemId));
+const itemValue = (i) => (i.status === 'bought' ? i.boughtPrice || 0 : bestPrice(i)?.price || 0);
 // disposition des cases façon calendrier en carton : numéros mélangés, mais toujours les mêmes
 const ADVENT_ORDER = [7, 18, 3, 22, 11, 1, 15, 24, 9, 5, 20, 13, 2, 17, 10, 23, 6, 14, 19, 4, 12, 21, 8, 16];
 function renderAdvent(L) {
@@ -1285,10 +1295,11 @@ function renderAdvent(L) {
   if (!L?.advent) return;
   const days = L.advent.days || {};
   const now = new Date(), today = now.getFullYear() === L.advent.year && now.getMonth() === 11 ? now.getDate() : 0;
-  const its = Object.fromEntries(Object.entries(days).map(([d, id]) => [d, db.items.find((i) => i.id === id)]).filter(([, it]) => it));
-  const filled = Object.keys(its).length, bought = Object.values(its).filter((i) => i.status === 'bought').length;
-  const total = Object.values(its).reduce((s, i) => s + (i.status === 'bought' ? i.boughtPrice || 0 : bestPrice(i)?.price || 0), 0);
-  const spent = Object.values(its).filter((i) => i.status === 'bought').reduce((s, i) => s + (i.boughtPrice || 0), 0);
+  const its = Object.fromEntries(Object.keys(days).map((d) => [d, dayIds(L, d).map((id) => db.items.find((i) => i.id === id)).filter(Boolean)]).filter(([, a]) => a.length));
+  const all = Object.values(its).flat();
+  const filled = Object.keys(its).length, bought = Object.values(its).filter((a) => a.every((i) => i.status === 'bought')).length;
+  const total = all.reduce((s, i) => s + itemValue(i), 0);
+  const spent = all.filter((i) => i.status === 'bought').reduce((s, i) => s + (i.boughtPrice || 0), 0);
   box.innerHTML = `
     <div class="adv-stats">
       <div><b>${filled}<small>/24</small></b><span>cases remplies</span></div>
@@ -1297,43 +1308,50 @@ function renderAdvent(L) {
       <div class="adv-bar"><i style="width:${(bought / 24) * 100}%"></i><i class="f" style="width:${((filled - bought) / 24) * 100}%"></i></div>
     </div>
     <div class="adv-grid">${ADVENT_ORDER.map((d) => {
-      const it = its[d];
-      const cls = ['door', it ? 'full' : 'empty', it?.status === 'bought' ? 'bought' : '', d === today ? 'today' : '', d < today ? 'past' : ''].join(' ');
-      return `<button class="${cls}" data-day="${d}" aria-label="${d} décembre${it ? ` : ${esc(it.title)}` : ' : case vide'}">
+      const arr = its[d] || [], it = arr[0];
+      const done = arr.length && arr.every((i) => i.status === 'bought');
+      const cls = ['door', it ? 'full' : 'empty', arr.length > 1 ? 'basket' : '', done ? 'bought' : '', d === today ? 'today' : '', d < today ? 'past' : ''].join(' ');
+      const pic = (i) => `<span class="pic">${i.image ? `<img src="${esc(i.image)}" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()">` : (CATS[i.category] || CATS.autre).emoji}</span>`;
+      const sum = arr.reduce((s, i) => s + itemValue(i), 0);
+      return `<button class="${cls}" data-day="${d}" aria-label="${d} décembre${it ? ` : ${esc(arr.map((i) => i.title).join(', '))}` : ' : case vide'}">
         <span class="n">${d}</span>
-        ${it ? `<span class="pic">${it.image ? `<img src="${esc(it.image)}" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()">` : (CATS[it.category] || CATS.autre).emoji}</span><span class="t">${esc(it.title)}</span><span class="p">${it.status === 'bought' ? '✓ acheté' : eur(bestPrice(it)?.price)}</span>` : '<span class="plus">＋</span>'}
+        ${!it ? '<span class="plus">＋</span>'
+          : arr.length === 1 ? `${pic(it)}<span class="t">${esc(it.title)}</span><span class="p">${done ? '✓ acheté' : eur(bestPrice(it)?.price)}</span>`
+          : `<span class="pics">${arr.slice(0, 4).map(pic).join('')}</span><span class="t">Panier · ${arr.length} articles</span><span class="p">${done ? '✓ ' : ''}${eur(sum)}</span>`}
       </button>`;
     }).join('')}</div>
-    <p class="fineprint">Touche une case pour y mettre un cadeau. Si tu partages ce calendrier, chaque case ne se dévoile qu'à sa date, et les prix restent cachés.</p>`;
+    <p class="fineprint">Touche une case pour y mettre un cadeau, ou plusieurs pour faire un panier garni (le prix du jour s'additionne). Si tu partages ce calendrier, chaque case ne se dévoile qu'à sa date, et les prix restent cachés.</p>`;
 }
 let adventPick = null;
 function openDoor(btn) {
   const L = currentList(), day = +btn.dataset.day;
-  const it = db.items.find((i) => i.id === L.advent.days?.[day]);
-  if (!it) return openPicker(L, day);
-  // menu de la case remplie
+  const arr = dayIds(L, day).map((id) => db.items.find((i) => i.id === id)).filter(Boolean);
+  if (!arr.length) return openPicker(L, day);
+  // menu de la case : son contenu, le prix du jour et les actions
   document.querySelector('.door-menu')?.remove();
   const menu = document.createElement('div');
   menu.className = 'menu door-menu';
-  menu.innerHTML = `<p class="lm-title">${day} décembre</p>
-    <button data-dm="open">Ouvrir la fiche</button>
-    ${it.status === 'wish' ? '<button data-dm="buy">Marquer comme acheté</button>' : ''}
-    <button data-dm="change">Changer de cadeau</button>
+  const sum = arr.reduce((s, i) => s + itemValue(i), 0);
+  menu.innerHTML = `<p class="lm-title">${day} décembre${arr.length > 1 ? ` · panier de ${arr.length}` : ''} · ${eur(sum)}</p>
+    ${arr.map((i) => `<div class="dm-row"><button class="dm-item" data-dm="open" data-id="${i.id}">${thumbHTML(i)}<span><b>${esc(i.title)}</b><small>${i.status === 'bought' ? '✓ acheté' : eur(bestPrice(i)?.price)}</small></span></button>${i.status === 'wish' ? `<button class="dm-mini" data-dm="buy" data-id="${i.id}" title="Marquer comme acheté">✓</button>` : ''}<button class="dm-mini" data-dm="remove" data-id="${i.id}" title="Retirer de la case">✕</button></div>`).join('')}
+    <button data-dm="add">＋ Ajouter un article à cette case</button>
     <button data-dm="clear" class="danger-t">Vider la case</button>`;
   document.body.append(menu);
   const r = btn.getBoundingClientRect();
-  menu.style.left = Math.min(innerWidth - 230, Math.max(8, r.left)) + 'px';
-  menu.style.top = Math.min(innerHeight - 200, r.bottom + 6) + 'px';
+  menu.style.left = Math.min(innerWidth - 300, Math.max(8, r.left)) + 'px';
+  menu.style.top = Math.max(8, Math.min(innerHeight - menu.offsetHeight - 8, r.bottom + 6)) + 'px';
   const close = () => { menu.remove(); removeEventListener('pointerdown', outside, true); };
   const outside = (e) => { if (!menu.contains(e.target)) close(); };
   setTimeout(() => addEventListener('pointerdown', outside, true), 0);
   menu.addEventListener('click', (e) => {
-    const a = e.target.closest('[data-dm]')?.dataset.dm;
-    if (!a) return;
+    const b = e.target.closest('[data-dm]');
+    if (!b) return;
+    const a = b.dataset.dm, it = arr.find((i) => i.id === b.dataset.id);
     close();
     if (a === 'open') openDrawer(it.id);
     if (a === 'buy') openBuy(it);
-    if (a === 'change') openPicker(L, day);
+    if (a === 'remove') removeFromAdventDay(L.id, day, it.id);
+    if (a === 'add') openPicker(L, day);
     if (a === 'clear') setAdventDay(L.id, day, null);
   });
 }
@@ -1347,15 +1365,17 @@ function openPicker(L, day) {
 function renderPicker() {
   const L = (db.lists || []).find((l) => l.id === adventPick?.list);
   if (!L) return;
-  const used = new Map(Object.entries(L.advent.days || {}).map(([d, id]) => [id, d]));
+  const used = new Map(Object.keys(L.advent.days || {}).flatMap((d) => dayIds(L, d).map((id) => [id, +d])));
+  const here = new Set(dayIds(L, adventPick.day));
   const q = $('#pickSearch').value.toLowerCase().trim();
   const list = db.items.filter((i) => i.status === 'wish' || used.has(i.id))
     .filter((i) => !q || (i.title + ' ' + (i.store || '')).toLowerCase().includes(q))
-    .sort((a, b) => (used.has(a.id) - used.has(b.id)) || b.addedAt.localeCompare(a.addedAt));
-  $('#pickList').innerHTML = list.length ? list.map((i) => `<li><button type="button" data-pick="${i.id}">${thumbHTML(i)}<span><b>${esc(i.title)}</b><small>${eur(bestPrice(i)?.price)}${used.has(i.id) ? ` · déjà le ${used.get(i.id)} déc.` : ''}</small></span></button></li>`).join('')
+    .sort((a, b) => (here.has(b.id) - here.has(a.id)) || (used.has(a.id) - used.has(b.id)) || b.addedAt.localeCompare(a.addedAt));
+  const sum = [...here].map((id) => db.items.find((i) => i.id === id)).filter(Boolean).reduce((s, i) => s + itemValue(i), 0);
+  $('#pickTitle').textContent = `${adventPick.day} décembre${here.size ? ` · ${here.size} article${here.size > 1 ? 's' : ''} · ${eur(sum)}` : ''}`;
+  $('#pickList').innerHTML = list.length ? list.map((i) => `<li><button type="button" class="${here.has(i.id) ? 'on' : ''}" data-pick="${i.id}">${thumbHTML(i)}<span><b>${esc(i.title)}</b><small>${eur(bestPrice(i)?.price)}${used.has(i.id) && !here.has(i.id) ? ` · déjà le ${used.get(i.id)} déc.` : ''}</small></span><i class="tick">${here.has(i.id) ? '✓' : '＋'}</i></button></li>`).join('')
     : '<li class="muted small" style="padding:12px">Aucun article. Crée-en un avec le bouton ci-dessous.</li>';
 }
-
 // ---------- Article créé à la main (carte cadeau…) ----------
 function manualSectionHTML(it) {
   return `<div class="d-section"><h4>Détails</h4><div class="d-grid">
@@ -1413,7 +1433,7 @@ $('#manualDlg').addEventListener('close', async () => {
   haptic('success');
   hero?.pop();
   db = await api.getDb();
-  if (manualList && manualDay) await setAdventDay(manualList, manualDay, r.item.id);
+  if (manualList && manualDay) await addToAdventDay(manualList, manualDay, r.item.id);
   else if (manualList) await addToList(manualList, [r.item.id]); else toast('Ajouté à ta wishlist');
   switchView('wishlist');
   render();

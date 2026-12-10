@@ -44,11 +44,12 @@ Deno.serve(async (req) => {
     const opened = (d) => parts.year > year || (parts.year === year && parts.month === 12 && parts.day >= d);
     const byId = new Map((rows || []).map((r) => [r.id, r]));
     const doors = Array.from({ length: 24 }, (_, i) => i + 1).map((d) => {
-      const r = byId.get((list.data.advent.days || {})[d]);
-      if (!r) return { day: d, empty: true, open: opened(d) };
+      // une case peut contenir un panier garni (plusieurs articles)
+      const rs = [].concat((list.data.advent.days || {})[d] || []).map((id) => byId.get(id)).filter(Boolean);
+      if (!rs.length) return { day: d, empty: true, open: opened(d) };
       if (!opened(d)) return { day: d, open: false };
-      const it = Object.fromEntries(['title', 'image', 'brand', 'store', 'category', 'notes', 'size'].filter((k) => r.data[k]).map((k) => [k, r.data[k]]));
-      return { day: d, open: true, item: it };
+      const its = rs.map((r) => Object.fromEntries(['title', 'image', 'brand', 'store', 'category', 'notes', 'size'].filter((k) => r.data[k]).map((k) => [k, r.data[k]])));
+      return { day: d, open: true, item: its[0], items: its };
     });
     return json({ ok: true, name: list.data.name || 'Calendrier de l\'Avent', updatedAt, advent: { year, today: { year: parts.year, month: parts.month, day: parts.day }, doors }, items: [] }, 200);
   }

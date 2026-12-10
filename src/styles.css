@@ -654,3 +654,20 @@ body.maxed .drawer { inset: 0; border-radius: 0; }
 .img-tools { position: absolute; left: 14px; bottom: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
 .img-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 99px; background: rgba(255,255,255,.92); box-shadow: 0 4px 14px -6px rgba(23,23,28,.35); font-size: 13px; font-weight: 650; color: var(--ink); cursor: pointer; backdrop-filter: blur(6px); }
 .img-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+
+/* Calendrier : paniers garnis */
+.door.basket .pics { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 62%; margin-top: 12px; }
+.door.basket .pics .pic { width: 100%; margin: 0; font-size: 15px; aspect-ratio: 1; border-radius: 6px; background: var(--cloud); overflow: hidden; }
+.door.basket { background: #fff7e0; box-shadow: inset 0 0 0 1.5px #f0d46a; }
+.door.basket.bought { background: #e8f7ef; box-shadow: inset 0 0 0 1.5px #8fd3ae; }
+.pick-list button.on { background: #fff7e0; box-shadow: inset 0 0 0 1.5px #f0d46a; }
+.pick-list .tick { margin-left: auto; flex: none; width: 28px; height: 28px; border-radius: 99px; display: grid; place-items: center; font-style: normal; font-weight: 800; background: var(--cloud); }
+.pick-list button.on .tick { background: var(--ink); color: var(--sun); }
+.door-menu { width: min(300px, 92vw); max-height: 70vh; overflow: auto; }
+.dm-row { display: flex; align-items: center; gap: 4px; }
+.dm-item { flex: 1; min-width: 0; display: flex !important; align-items: center; gap: 8px; text-align: left; }
+.dm-item .thumb { width: 36px; height: 36px; flex: none; }
+.dm-item span { min-width: 0; display: flex; flex-direction: column; }
+.dm-item b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dm-item small { color: var(--muted); font-size: 12px; }
+.dm-mini { flex: none; width: 32px !important; height: 32px; padding: 0 !important; border-radius: 99px; display: grid !important; place-items: center; font-weight: 800; }

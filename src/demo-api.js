@@ -29,7 +29,7 @@ const db = {
     { id: 'a7', url: 'https://www.ikea.com/fr/lampe', title: 'Lampe à poser champignon jaune', image: img('#ffe36e', '#17171c', '💡'), price: 34.99, store: 'ikea.com', category: 'maison', priority: 1, addedAt: iso(2), lastCheck: iso(0.1), status: 'wish', history: hist([[2, 34.99]]), alternatives: [] },
   ],
   purchases: [],
-  lists: [{ id: 'l1', name: 'Idées cadeaux Noël', itemIds: ['a1', 'a4', 'a8'], createdAt: iso(1), shareToken: null }, { id: 'adv', name: 'Calendrier de Léa', itemIds: ['b1', 'c1', 'c3', 'a7', 'a5'], createdAt: iso(1), shareToken: null, advent: { year: new Date().getFullYear(), days: { 1: 'b1', 3: 'c1', 7: 'c3', 12: 'a7', 24: 'a5' } } }],
+  lists: [{ id: 'l1', name: 'Idées cadeaux Noël', itemIds: ['a1', 'a4', 'a8'], createdAt: iso(1), shareToken: null }, { id: 'adv', name: 'Calendrier de Léa', itemIds: ['b1', 'c1', 'c2', 'a9', 'c3', 'a7', 'a5'], createdAt: iso(1), shareToken: null, advent: { year: new Date().getFullYear(), days: { 1: 'b1', 3: ['c1', 'c2', 'a9'], 7: 'c3', 12: 'a7', 24: 'a5' } } }],
   settings: { checkHours: 6, alwaysOnTop: false, autostart: false, monthlyBudget: 300, notify: true },
   lastGlobalCheck: iso(0.05),
 };

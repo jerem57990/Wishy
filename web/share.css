@@ -77,3 +77,10 @@ body.is-advent .sh-brand { color: #fff; }
 .dd-img { margin: 14px auto; width: 70%; aspect-ratio: 1; display: grid; place-items: center; font-size: 64px; }
 .dd-img img { width: 100%; height: 100%; object-fit: contain; }
 .dd-card h2 { margin: 0 0 4px; font: 800 22px var(--font-display); }
+
+.sdoor .pics { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 64%; margin-top: 10px; }
+.sdoor .pics .pic { width: 100%; margin: 0; font-size: 15px; }
+.dd-basket { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-height: 60vh; overflow: auto; margin-top: 10px; }
+.dd-b .dd-img { width: 100%; margin: 0 0 6px; font-size: 40px; }
+.dd-b h2 { font-size: 14px; }
+.dd-b .sh-store, .dd-b .sh-note { font-size: 12px; margin: 2px 0; }
