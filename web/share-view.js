@@ -41,7 +41,12 @@ function card(it) {
 function render() {
   const list = cat === 'all' ? items : items.filter((i) => (i.category || 'autre') === cat);
   // un article mal formé ne doit jamais empêcher d'afficher le reste de la liste
-  $('#shGrid').innerHTML = list.map((it) => { try { return card(it); } catch (e) { console.warn(e); return ''; } }).join('');
+  const safe = (it) => { try { return card(it); } catch (e) { console.warn(e); return ''; } };
+  if (sections.length && list.some((i) => i.section)) {
+    // liste rangée en sous-catégories : un titre par groupe
+    const groups = [...sections.map((n) => [n, list.filter((i) => i.section === n)]), ['Autres', list.filter((i) => !i.section || !sections.includes(i.section))]].filter(([, a]) => a.length);
+    $('#shGrid').innerHTML = groups.map(([n, a]) => `<li class="sh-sec"><h3>${esc(n)}</h3><small>${a.length} article${a.length > 1 ? 's' : ''}</small></li>${a.map(safe).join('')}`).join('');
+  } else $('#shGrid').innerHTML = list.map(safe).join('');
   const counts = items.reduce((m, i) => ((m[i.category || 'autre'] = (m[i.category || 'autre'] || 0) + 1), m), {});
   const keys = Object.keys(counts);
   $('#shFilters').innerHTML = keys.length > 1 ? [['all', 'Tout', '', items.length], ...keys.map((k) => [k, (CATS[k] || CATS.autre)[0], (CATS[k] || CATS.autre)[1], counts[k]])]
@@ -109,6 +114,7 @@ function showDoor(n, its) {
   dlg.showModal();
 }
 
+let sections = [];
 const token = new URLSearchParams(location.search).get('l');
 try {
   if (!token) throw new Error('Lien de partage incomplet.');
@@ -117,6 +123,7 @@ try {
   if (!data.ok) throw new Error(data.error || 'Liste introuvable.');
   if (data.advent) { renderAdvent(data); throw null; }
   items = data.items;
+  sections = data.sections || [];
   document.title = `${data.name} · Wishy`;
   $('#shTitle').textContent = data.name;
   const total = items.filter((i) => i.status !== 'bought').reduce((s, i) => { const v = Math.min(i.price || Infinity, i.best?.price || Infinity); return s + (isFinite(v) ? v : 0); }, 0);

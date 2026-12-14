@@ -314,6 +314,8 @@ function renderList() {
   const L = currentList();
   if (ui.list && !L) ui.list = null;
   let items = L ? db.items.filter((i) => L.itemIds.includes(i.id)) : wishItems();
+  if (!L || !sectionsOf(L).some((x) => x.id === ui.section)) ui.section = null;
+  if (L && ui.section) items = items.filter((i) => sectionIdOf(L, i.id) === ui.section);
   if (ui.cat !== 'all') items = items.filter((i) => i.category === ui.cat);
   if (ui.q) { const q = ui.q.toLowerCase(); items = items.filter((i) => (i.title + ' ' + i.store + ' ' + (i.brand || '')).toLowerCase().includes(q)); }
   const by = {
@@ -326,7 +328,13 @@ function renderList() {
   items.sort(by[ui.sort]);
   ui.visible = items.map((i) => i.id);
   $('#itemList').classList.toggle('selecting', ui.selecting);
-  $('#itemList').innerHTML = items.map(rowHTML).join('');
+  const secs = sectionsOf(L);
+  if (L && secs.length && !ui.section) {
+    // regroupe par sous-catégorie, dans l'ordre choisi, puis « Sans sous-catégorie »
+    const groups = [...secs.map((x) => [x, items.filter((i) => sectionIdOf(L, i.id) === x.id)]), [{ id: '', name: 'Sans sous-catégorie' }, items.filter((i) => !sectionIdOf(L, i.id))]].filter(([, a]) => a.length);
+    ui.visible = groups.flatMap(([, a]) => a.map((i) => i.id));
+    $('#itemList').innerHTML = groups.map(([x, a]) => `<li class="sec-head"><span>${esc(x.name)}</span><small>${a.length} · ${eur(a.filter((i) => i.status === 'wish').reduce((s, i) => s + (bestPrice(i)?.price || 0), 0))}</small></li>${a.map(rowHTML).join('')}`).join('');
+  } else $('#itemList').innerHTML = items.map(rowHTML).join('');
   $('#emptyState').hidden = wishItems().length > 0 || !!L;
   renderListHead(L, items);
   renderAdvent(L);
@@ -350,6 +358,43 @@ function renderListsBar() {
     + '<button class="lchip add create" data-manual>✎ Créer un article</button>'
     + '<button class="lchip add advent-chip" data-newadvent>🎄 Calendrier de l\'Avent</button>';
 }
+// ---------- Sous-catégories d'une liste ----------
+const sectionsOf = (L) => (L && !L.advent ? L.sections || [] : []);
+const sectionIdOf = (L, id) => { const s = L?.sectionOf?.[id]; return s && sectionsOf(L).some((x) => x.id === s) ? s : null; };
+async function setSection(listId, ids, sectionId) {
+  await saveLists(db.lists.map((l) => {
+    if (l.id !== listId) return l;
+    const sectionOf = { ...(l.sectionOf || {}) };
+    for (const id of ids) { if (sectionId) sectionOf[id] = sectionId; else delete sectionOf[id]; }
+    return { ...l, sectionOf };
+  }));
+}
+async function addSection(L) {
+  const name = await askText('Nouvelle sous-catégorie', `Dans « ${L.name} » (ex. Maman, Déco, Pour moi)`, '', 'Ajouter');
+  if (!name) return null;
+  const sec = { id: newId(), name };
+  await saveLists(db.lists.map((l) => (l.id === L.id ? { ...l, sections: [...(l.sections || []), sec] } : l)));
+  return sec;
+}
+function openSectionMenu(anchor, L, ids, onDone) {
+  const m = $('#listMenu');
+  const secs = sectionsOf(L);
+  m.innerHTML = '<p class="lm-title">Ranger dans…</p>' + secs.map((x) => `<button data-sec="${x.id}">${esc(x.name)}</button>`).join('') + '<button data-sec="">Sans sous-catégorie</button><hr><button data-sec="__new">＋ Nouvelle sous-catégorie…</button>';
+  m.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  m.style.left = Math.max(10, Math.min(r.left, innerWidth - m.offsetWidth - 10)) + 'px';
+  m.style.top = (r.top - m.offsetHeight - 8 > 10 ? r.top - m.offsetHeight - 8 : r.bottom + 8) + 'px';
+  m.onclick = async (e) => {
+    const b = e.target.closest('[data-sec]');
+    if (!b) return;
+    m.hidden = true;
+    let sid = b.dataset.sec;
+    if (sid === '__new') { const sec = await addSection(L); if (!sec) return; sid = sec.id; }
+    await setSection(L.id, ids, sid || null);
+    onDone?.();
+    render();
+  };
+}
 function renderListHead(L, items) {
   const h = $('#listHead');
   h.hidden = !L;
@@ -357,6 +402,7 @@ function renderListHead(L, items) {
   const total = items.filter((i) => i.status === 'wish').reduce((s, i) => s + (bestPrice(i)?.price || 0), 0);
   h.classList.toggle('is-advent', !!L.advent);
   h.innerHTML = `<div><h3>${L.advent ? '🎄 ' : ''}${esc(L.name)}</h3><p>${L.advent ? `Calendrier de l'Avent ${L.advent.year} · ` : ''}${items.length} article${items.length > 1 ? 's' : ''} · ${eur(total)}${L.shareToken ? ' · <span class="shared">partagée</span>' : ''}</p></div>
+    ${!L.advent ? `<div class="sec-chips">${[{ id: '', name: 'Toutes' }, ...sectionsOf(L)].map((x) => `<button class="sec-chip ${(ui.section || '') === x.id ? 'on' : ''}" data-section="${x.id}">${esc(x.name)}<small>${x.id ? listItems(L).filter((i) => sectionIdOf(L, i.id) === x.id).length : listItems(L).length}</small></button>`).join('')}${ui.section ? '<button class="sec-chip ghost" data-lact="secmenu" title="Renommer ou supprimer">⋯</button>' : ''}<button class="sec-chip add" data-lact="newsec">＋ Sous-catégorie</button></div>` : ''}
     <div class="acts"><button class="btn-ink small" data-lact="manual">＋ Créer un article</button><button class="btn-sun small" data-lact="word">Exporter en Word</button><button class="btn-ghost small" data-lact="share">${L.shareToken ? 'Copier le lien' : 'Partager'}</button>${L.shareToken ? '<button class="btn-ghost small" data-lact="unshare">Ne plus partager</button>' : ''}<button class="btn-ghost small" data-lact="rename">Renommer</button><button class="btn-ghost small" data-lact="delete">Supprimer</button></div>`;
 }
 function renderSelBar() {
@@ -369,6 +415,7 @@ function renderSelBar() {
   bar.innerHTML = `<strong>${n} sélectionné${n > 1 ? 's' : ''}</strong>
     <button data-sact="all">${ui.visible?.length && ui.visible.every((id) => ui.sel.has(id)) ? 'Aucun' : 'Tout'}</button>
     <button data-sact="addto" ${n ? '' : 'disabled'}>Ajouter à une liste</button>
+    ${L && !L.advent ? `<button data-sact="section" ${n ? '' : 'disabled'}>Sous-catégorie</button>` : ''}
     ${L ? `<button data-sact="remove" ${n ? '' : 'disabled'}>Retirer de la liste</button>` : ''}
     <button class="prim" data-sact="word" ${n ? '' : 'disabled'}>Exporter en Word</button>`;
 }
@@ -382,10 +429,23 @@ function askText(title, label, value = '', ok = 'OK') {
     setTimeout(() => $('#askInput').select(), 30);
   });
 }
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const parseSections = (txt) => [...new Set(String(txt || '').split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean))].slice(0, 20).map((name) => ({ id: newId(), name }));
+function askNewList() {
+  return new Promise((resolve) => {
+    const d = $('#newListDlg');
+    $('#nlName').value = ''; $('#nlSections').value = '';
+    d.returnValue = '';
+    d.onclose = () => resolve(d.returnValue === 'ok' && $('#nlName').value.trim() ? { name: $('#nlName').value.trim(), sections: parseSections($('#nlSections').value) } : null);
+    d.showModal();
+    setTimeout(() => $('#nlName').focus(), 30);
+  });
+}
 async function newList(itemIds = []) {
-  const name = await askText('Nouvelle liste', 'Nom de la liste', '', 'Créer la liste');
-  if (!name) return null;
-  const L = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, itemIds: [...new Set(itemIds)], createdAt: new Date().toISOString(), shareToken: null };
+  const r = await askNewList();
+  if (!r) return null;
+  const name = r.name;
+  const L = { id: newId(), name, itemIds: [...new Set(itemIds)], createdAt: new Date().toISOString(), shareToken: null, sections: r.sections, sectionOf: {} };
   await saveLists([...(db.lists || []), L]);
   toast(`Liste « ${name} » créée`);
   return L;
@@ -411,7 +471,7 @@ function openListMenu(anchor, ids) {
     render();
   };
 }
-document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#listMenu') && !e.target.closest('[data-sact="addto"]') && !e.target.closest('[data-dact="addto"]')) $('#listMenu').hidden = true; });
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#listMenu') && !e.target.closest('[data-sact="addto"]') && !e.target.closest('[data-sact="section"]') && !e.target.closest('[data-dsec]') && !e.target.closest('[data-lact="secmenu"]') && !e.target.closest('[data-dact="addto"]')) $('#listMenu').hidden = true; });
 
 // --- Dashboard dépenses ---
 function monthsWindow() {
@@ -799,7 +859,7 @@ function openDrawer(id, refreshOnly = false) {
       </div>
       <div class="d-section">
         <h4>Listes</h4>
-        <div class="d-lists">${(db.lists || []).filter((l) => l.itemIds.includes(it.id)).map((l) => `<button class="lchip" data-golist="${l.id}">${esc(l.name)}</button>`).join('')}<button class="lchip add" data-dact="addto">＋ Ajouter à une liste</button></div>
+        <div class="d-lists">${(db.lists || []).filter((l) => l.itemIds.includes(it.id)).map((l) => { const sid = sectionIdOf(l, it.id), sec = sectionsOf(l).find((x) => x.id === sid); return `<span class="lchip-pair"><button class="lchip" data-golist="${l.id}">${esc(l.name)}${sec ? ` › ${esc(sec.name)}` : ''}</button>${!l.advent ? `<button class="lchip sub" data-dsec="${l.id}" title="Choisir la sous-catégorie">${sectionsOf(l).length ? (sec ? '✎' : '＋ Sous-catégorie') : '＋ Sous-catégorie'}</button>` : ''}</span>`; }).join('')}<button class="lchip add" data-dact="addto">＋ Ajouter à une liste</button></div>
       </div>
       <button class="danger" data-act="delete">Retirer de la wishlist</button>
     </div>`;
@@ -1062,12 +1122,43 @@ $('#listsBar').addEventListener('click', async (e) => {
 $('#listHead').addEventListener('click', async (e) => {
   const a = e.target.closest('[data-lact]')?.dataset.lact, L = currentList();
   if (!a || !L) return;
+  if (a === 'newsec') { const sec = await addSection(L); if (sec) { ui.section = sec.id; render(); } return; }
+  if (a === 'secmenu') {
+    const sec = sectionsOf(L).find((x) => x.id === ui.section);
+    if (!sec) return;
+    const m = $('#listMenu');
+    m.innerHTML = `<p class="lm-title">${esc(sec.name)}</p><button data-sm="rename">Renommer</button><button data-sm="delete">Supprimer la sous-catégorie</button>`;
+    m.hidden = false;
+    const r = e.target.closest('[data-lact]').getBoundingClientRect();
+    m.style.left = Math.max(10, Math.min(r.left, innerWidth - m.offsetWidth - 10)) + 'px';
+    m.style.top = r.bottom + 8 + 'px';
+    m.onclick = async (ev) => {
+      const x = ev.target.closest('[data-sm]');
+      if (!x) return;
+      m.hidden = true;
+      if (x.dataset.sm === 'rename') {
+        const name = await askText('Renommer la sous-catégorie', 'Nouveau nom', sec.name, 'Renommer');
+        if (name) await saveLists(db.lists.map((l) => (l.id === L.id ? { ...l, sections: l.sections.map((y) => (y.id === sec.id ? { ...y, name } : y)) } : l)));
+      } else if (confirm(`Supprimer la sous-catégorie « ${sec.name} » ? Ses articles restent dans la liste.`)) {
+        await saveLists(db.lists.map((l) => (l.id === L.id ? { ...l, sections: l.sections.filter((y) => y.id !== sec.id), sectionOf: Object.fromEntries(Object.entries(l.sectionOf || {}).filter(([, v]) => v !== sec.id)) } : l)));
+        ui.section = null;
+      }
+      render();
+    };
+    return;
+  }
   if (a === 'manual') { const free = L.advent ? Array.from({ length: 24 }, (_, i) => i + 1).find((d) => !L.advent.days?.[d]) : null; openManual(L.id, free || null); }
   if (a === 'word') {
     if (L.advent) {
       const dayOf = (it) => adventDayOf(L, it.id);
       const its = listItems(L).sort((x, y) => (dayOf(x) || 99) - (dayOf(y) || 99));
       doExport(its, L.name, { dayOf });
+    } else if (sectionsOf(L).length) {
+      // export rangé par sous-catégorie, dans l'ordre de la liste
+      const order = sectionsOf(L).map((x) => x.id);
+      const rank = (it) => { const i = order.indexOf(sectionIdOf(L, it.id)); return i < 0 ? 99 : i; };
+      const its = listItems(L).sort((x, y) => rank(x) - rank(y));
+      doExport(its, L.name, { groupOf: (it) => sectionsOf(L).find((x) => x.id === sectionIdOf(L, it.id))?.name || '' });
     } else doExport(listItems(L), L.name);
   }
   if (a === 'share') doShare(L);
@@ -1081,12 +1172,19 @@ $('#listHead').addEventListener('click', async (e) => {
     if (name && name.toUpperCase() === 'SUPPRIMER') { await saveLists(db.lists.filter((l) => l.id !== L.id)); ui.list = null; render(); toast('Liste supprimée'); }
   }
 });
+$('#listHead').addEventListener('click', (e) => {
+  const c = e.target.closest('[data-section]');
+  if (!c) return;
+  ui.section = c.dataset.section || null;
+  render();
+});
 $('#selBar').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-sact]');
   if (!b) return;
   const a = b.dataset.sact, ids = [...ui.sel], L = currentList();
   if (a === 'all') { const all = ui.visible.every((id) => ui.sel.has(id)); ui.sel = new Set(all ? [] : ui.visible); renderList(); }
   if (a === 'addto') openListMenu(b, ids);
+  if (a === 'section' && L) openSectionMenu(b, L, ids, () => { ui.selecting = false; ui.sel.clear(); toast('Articles rangés'); });
   if (a === 'remove' && L) { await saveLists(db.lists.map((l) => (l.id === L.id ? { ...l, itemIds: l.itemIds.filter((id) => !ui.sel.has(id)) } : l))); ui.sel.clear(); render(); toast('Retiré de la liste'); }
   if (a === 'word') doExport(db.items.filter((i) => ui.sel.has(i.id)), L ? L.name : 'Ma wishlist');
 });
@@ -1174,6 +1272,8 @@ $('#drawer').addEventListener('click', async (e) => {
   if (da) { openListMenu(da, [it.id]); return; }
   const gl = e.target.closest('[data-golist]');
   if (gl) { ui.list = gl.dataset.golist; closeDrawer(); switchView('wishlist'); render(); return; }
+  const ds = e.target.closest('[data-dsec]');
+  if (ds) { const L = db.lists.find((l) => l.id === ds.dataset.dsec); if (L) openSectionMenu(ds, L, [it.id], () => openDrawer(it.id, true)); return; }
   const go = e.target.closest('[data-goto]');
   if (go) { openDrawer(go.dataset.goto); return; }
   const shop = e.target.closest('.shop, .a-store, .fineprint a[data-url]');
@@ -1434,7 +1534,7 @@ $('#manualDlg').addEventListener('close', async () => {
   hero?.pop();
   db = await api.getDb();
   if (manualList && manualDay) await addToAdventDay(manualList, manualDay, r.item.id);
-  else if (manualList) await addToList(manualList, [r.item.id]); else toast('Ajouté à ta wishlist');
+  else if (manualList) { await addToList(manualList, [r.item.id]); if (ui.list === manualList && ui.section) await setSection(manualList, [r.item.id], ui.section); } else toast('Ajouté à ta wishlist');
   switchView('wishlist');
   render();
   requestAnimationFrame(() => $(`.row[data-id="${r.item.id}"]`)?.classList.add('flash'));

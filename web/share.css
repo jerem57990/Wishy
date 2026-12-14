@@ -84,3 +84,7 @@ body.is-advent .sh-brand { color: #fff; }
 .dd-b .dd-img { width: 100%; margin: 0 0 6px; font-size: 40px; }
 .dd-b h2 { font-size: 14px; }
 .dd-b .sh-store, .dd-b .sh-note { font-size: 12px; margin: 2px 0; }
+
+.sh-sec { grid-column: 1 / -1; list-style: none; display: flex; align-items: baseline; gap: 10px; margin: 14px 2px 0; padding-bottom: 4px; border-bottom: 2px solid #ffd21f; }
+.sh-sec h3 { margin: 0; font: 800 19px var(--font-display, 'Bricolage Grotesque'), sans-serif; }
+.sh-sec small { color: #6b6f7d; font-weight: 600; }

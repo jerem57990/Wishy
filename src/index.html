@@ -301,6 +301,15 @@
   </dialog>
 
   <!-- Boîte de dialogue texte (nom de liste…) -->
+  <dialog id="newListDlg" class="dlg">
+    <form method="dialog">
+      <h3>Nouvelle liste</h3>
+      <label>Nom de la liste<input id="nlName" type="text" maxlength="60" placeholder="Noël" required /></label>
+      <label>Sous-catégories (facultatif)<input id="nlSections" type="text" maxlength="300" placeholder="Maman, Papa, Frère" /></label>
+      <p class="muted small" style="margin:6px 0 0">Sépare-les par des virgules. Tu pourras en ajouter, renommer ou supprimer plus tard.</p>
+      <div class="dlg-btns"><button value="cancel" class="btn-ghost" formnovalidate>Annuler</button><button value="ok" class="btn-sun">Créer la liste</button></div>
+    </form>
+  </dialog>
   <dialog id="askDlg" class="dlg">
     <form method="dialog" id="askForm">
       <h3 id="askTitle"></h3>

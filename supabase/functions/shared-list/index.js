@@ -32,6 +32,9 @@ Deno.serve(async (req) => {
       // certaines apps (Snapchat…), plantaient faute de « best » ; on le fournit sans prix
       else if (it.price == null) it.best = { store: it.store || null, url: it.url || null };
       // plus haut prix observé, pour afficher les baisses
+      // sous-catégorie de la liste (ex. « Maman »)
+      const sec = (list.data.sections || []).find((x) => x.id === (list.data.sectionOf || {})[r.id]);
+      if (sec) it.section = sec.name;
       const seen = Math.max(r.data.price || 0, ...(r.data.history || []).map((h) => h.p || 0));
       if (seen > (it.price || 0)) it.seenHigh = seen;
       return it;
@@ -53,5 +56,5 @@ Deno.serve(async (req) => {
     });
     return json({ ok: true, name: list.data.name || 'Calendrier de l\'Avent', updatedAt, advent: { year, today: { year: parts.year, month: parts.month, day: parts.day }, doors }, items: [] }, 200);
   }
-  return json({ ok: true, name: list.data.name || 'Wishlist', updatedAt, items }, 200);
+  return json({ ok: true, name: list.data.name || 'Wishlist', updatedAt, items, sections: (list.data.sections || []).map((x) => x.name) }, 200);
 });

@@ -671,3 +671,21 @@ body.maxed .drawer { inset: 0; border-radius: 0; }
 .dm-item b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dm-item small { color: var(--muted); font-size: 12px; }
 .dm-mini { flex: none; width: 32px !important; height: 32px; padding: 0 !important; border-radius: 99px; display: grid !important; place-items: center; font-weight: 800; }
+
+/* Sous-catégories de liste */
+.list-head { flex-wrap: wrap; }
+.sec-chips { flex-basis: 100%; order: 2; display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.list-head .acts { order: 3; }
+.sec-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; background: var(--cloud); font-size: 13px; font-weight: 650; color: var(--ink); }
+.sec-chip small { color: var(--muted); font-weight: 600; }
+.sec-chip.on { background: var(--ink); color: #fff; }
+.sec-chip.on small { color: rgba(255,255,255,.7); }
+.sec-chip.add { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); border: 1.5px dashed transparent; }
+.sec-chip.ghost { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
+.sec-head { list-style: none; display: flex; align-items: baseline; gap: 10px; margin: 16px 4px 6px; padding-bottom: 4px; border-bottom: 2px solid var(--sun); }
+.sec-head:first-child { margin-top: 4px; }
+.sec-head span { font: 800 17px var(--font-display); letter-spacing: -.01em; }
+.sec-head small { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.lchip-pair { display: inline-flex; gap: 2px; }
+.lchip.sub { font-size: 12px; padding: 6px 10px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
+#listMenu .lm-title { margin: 4px 10px 6px; font-size: 12px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
