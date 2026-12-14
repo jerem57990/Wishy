@@ -689,3 +689,22 @@ body.maxed .drawer { inset: 0; border-radius: 0; }
 .lchip-pair { display: inline-flex; gap: 2px; }
 .lchip.sub { font-size: 12px; padding: 6px 10px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
 #listMenu .lm-title { margin: 4px 10px 6px; font-size: 12px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+
+/* Glisser-déposer vers une sous-catégorie */
+#itemList.dnd .row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#itemList.dnd .row img { -webkit-user-drag: none; pointer-events: none; }
+body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
+.row.dragging { opacity: .35; }
+.drag-ghost { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; display: flex; align-items: center; gap: 10px; max-width: 260px; padding: 8px 14px 8px 8px; border-radius: 16px; background: #fff; box-shadow: 0 14px 40px rgba(20,20,30,.25); font-weight: 700; font-size: 14px; rotate: -2deg; }
+.drag-ghost .thumb { width: 38px; height: 38px; flex: none; }
+.drag-ghost span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drag-ghost b { flex: none; background: var(--ink); color: #fff; border-radius: 99px; padding: 2px 8px; font-size: 12px; }
+.drop-bar { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 9998; width: min(640px, calc(100vw - 24px)); padding: 10px 12px 12px; border-radius: 20px; background: var(--ink); color: #fff; box-shadow: 0 16px 50px rgba(0,0,0,.3); animation: dropIn .18s ease-out; }
+.drop-bar p { margin: 0 4px 8px; font-size: 12px; font-weight: 700; opacity: .7; text-transform: uppercase; letter-spacing: .04em; }
+.drop-bar div { display: flex; flex-wrap: wrap; gap: 8px; }
+.drop-chip { padding: 10px 14px; border-radius: 99px; background: rgba(255,255,255,.12); font-weight: 700; font-size: 14px; transition: background .12s, transform .12s; }
+.drop-chip.cur { box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.35); }
+.drop-chip.drop-over { background: var(--sun); color: var(--ink); transform: scale(1.06); }
+.sec-chip.drop-over, .sec-head.drop-over { background: var(--sun) !important; color: var(--ink) !important; }
+.sec-head.drop-over { border-radius: 10px; padding: 6px 8px; }
+@keyframes dropIn { from { opacity: 0; transform: translate(-50%, 16px); } }

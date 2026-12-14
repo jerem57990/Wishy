@@ -328,12 +328,13 @@ function renderList() {
   items.sort(by[ui.sort]);
   ui.visible = items.map((i) => i.id);
   $('#itemList').classList.toggle('selecting', ui.selecting);
+  $('#itemList').classList.toggle('dnd', !!(L && sectionsOf(L).length));
   const secs = sectionsOf(L);
   if (L && secs.length && !ui.section) {
     // regroupe par sous-catégorie, dans l'ordre choisi, puis « Sans sous-catégorie »
     const groups = [...secs.map((x) => [x, items.filter((i) => sectionIdOf(L, i.id) === x.id)]), [{ id: '', name: 'Sans sous-catégorie' }, items.filter((i) => !sectionIdOf(L, i.id))]].filter(([, a]) => a.length);
     ui.visible = groups.flatMap(([, a]) => a.map((i) => i.id));
-    $('#itemList').innerHTML = groups.map(([x, a]) => `<li class="sec-head"><span>${esc(x.name)}</span><small>${a.length} · ${eur(a.filter((i) => i.status === 'wish').reduce((s, i) => s + (bestPrice(i)?.price || 0), 0))}</small></li>${a.map(rowHTML).join('')}`).join('');
+    $('#itemList').innerHTML = groups.map(([x, a]) => `<li class="sec-head" data-drop-sec="${x.id}"><span>${esc(x.name)}</span><small>${a.length} · ${eur(a.filter((i) => i.status === 'wish').reduce((s, i) => s + (bestPrice(i)?.price || 0), 0))}</small></li>${a.map(rowHTML).join('')}`).join('');
   } else $('#itemList').innerHTML = items.map(rowHTML).join('');
   $('#emptyState').hidden = wishItems().length > 0 || !!L;
   renderListHead(L, items);
@@ -402,7 +403,7 @@ function renderListHead(L, items) {
   const total = items.filter((i) => i.status === 'wish').reduce((s, i) => s + (bestPrice(i)?.price || 0), 0);
   h.classList.toggle('is-advent', !!L.advent);
   h.innerHTML = `<div><h3>${L.advent ? '🎄 ' : ''}${esc(L.name)}</h3><p>${L.advent ? `Calendrier de l'Avent ${L.advent.year} · ` : ''}${items.length} article${items.length > 1 ? 's' : ''} · ${eur(total)}${L.shareToken ? ' · <span class="shared">partagée</span>' : ''}</p></div>
-    ${!L.advent ? `<div class="sec-chips">${[{ id: '', name: 'Toutes' }, ...sectionsOf(L)].map((x) => `<button class="sec-chip ${(ui.section || '') === x.id ? 'on' : ''}" data-section="${x.id}">${esc(x.name)}<small>${x.id ? listItems(L).filter((i) => sectionIdOf(L, i.id) === x.id).length : listItems(L).length}</small></button>`).join('')}${ui.section ? '<button class="sec-chip ghost" data-lact="secmenu" title="Renommer ou supprimer">⋯</button>' : ''}<button class="sec-chip add" data-lact="newsec">＋ Sous-catégorie</button></div>` : ''}
+    ${!L.advent ? `<div class="sec-chips">${[{ id: '', name: 'Toutes' }, ...sectionsOf(L)].map((x) => `<button class="sec-chip ${(ui.section || '') === x.id ? 'on' : ''}" data-section="${x.id}" ${x.id ? `data-drop-sec="${x.id}"` : ''}>${esc(x.name)}<small>${x.id ? listItems(L).filter((i) => sectionIdOf(L, i.id) === x.id).length : listItems(L).length}</small></button>`).join('')}${ui.section ? '<button class="sec-chip ghost" data-lact="secmenu" title="Renommer ou supprimer">⋯</button>' : ''}<button class="sec-chip add" data-lact="newsec">＋ Sous-catégorie</button></div>` : ''}
     <div class="acts"><button class="btn-ink small" data-lact="manual">＋ Créer un article</button><button class="btn-sun small" data-lact="word">Exporter en Word</button><button class="btn-ghost small" data-lact="share">${L.shareToken ? 'Copier le lien' : 'Partager'}</button>${L.shareToken ? '<button class="btn-ghost small" data-lact="unshare">Ne plus partager</button>' : ''}<button class="btn-ghost small" data-lact="rename">Renommer</button><button class="btn-ghost small" data-lact="delete">Supprimer</button></div>`;
 }
 function renderSelBar() {
@@ -1089,6 +1090,93 @@ for (const sel of ['#itemList', '#promoList']) {
   $(sel).addEventListener('click', (e) => { const r = e.target.closest('.row'); if (r) act(r); });
   $(sel).addEventListener('keydown', (e) => { const r = e.target.closest('.row'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); act(r); } });
 }
+
+// ---------- Glisser-déposer un article dans une sous-catégorie ----------
+// Souris : on attrape la ligne et on la déplace. Tactile : appui long (~0,35 s) puis on glisse.
+// Pendant le glisser, une barre en bas de l'écran liste toutes les sous-catégories.
+(() => {
+  const list = $('#itemList');
+  let st = null, justDragged = false;
+  const scroller = () => { let el = list.parentElement; while (el && el !== document.body) { const o = getComputedStyle(el).overflowY; if ((o === 'auto' || o === 'scroll') && el.scrollHeight > el.clientHeight) return el; el = el.parentElement; } return document.scrollingElement; };
+  const targetAt = (x, y) => { st.ghost.style.visibility = 'hidden'; const el = document.elementFromPoint(x, y); st.ghost.style.visibility = ''; return el?.closest('[data-drop-sec]'); };
+  function begin() {
+    const L = currentList();
+    const id = st.row.dataset.id;
+    st.ids = ui.selecting && ui.sel.has(id) ? [...ui.sel] : [id];
+    st.L = L; st.on = true;
+    const it = db.items.find((i) => i.id === id);
+    st.ghost = document.createElement('div');
+    st.ghost.className = 'drag-ghost';
+    st.ghost.innerHTML = `${thumbHTML(it)}<span>${esc(it.title || 'Article')}</span>${st.ids.length > 1 ? `<b>${st.ids.length}</b>` : ''}`;
+    document.body.append(st.ghost);
+    const cur = sectionIdOf(L, id) || '';
+    st.bar = document.createElement('div');
+    st.bar.className = 'drop-bar';
+    st.bar.innerHTML = '<p>Dépose dans…</p><div>' + [...sectionsOf(L), { id: '', name: 'Sans sous-catégorie' }].map((x) => `<span class="drop-chip ${x.id === cur && st.ids.length === 1 ? 'cur' : ''}" data-drop-sec="${x.id}">${esc(x.name)}</span>`).join('') + '</div>';
+    document.body.append(st.bar);
+    st.row.classList.add('dragging');
+    document.body.classList.add('is-dragging');
+    navigator.vibrate?.(12);
+    move(st.x, st.y);
+  }
+  function move(x, y) {
+    st.x = x; st.y = y;
+    st.ghost.style.transform = `translate(${Math.max(8, Math.min(x + 12, innerWidth - st.ghost.offsetWidth - 8))}px, ${Math.max(8, y - 70)}px)`;
+    const t = targetAt(x, y);
+    if (t !== st.over) { st.over?.classList.remove('drop-over'); t?.classList.add('drop-over'); st.over = t; }
+    // défilement automatique près des bords
+    const m = 70, v = y < m ? -(m - y) / 4 : y > innerHeight - 140 && y < innerHeight - 90 ? (y - innerHeight + 140) / 4 : 0;
+    cancelAnimationFrame(st.raf);
+    if (v) { const sc = scroller(); const step = () => { sc.scrollTop += v; st.raf = requestAnimationFrame(step); }; st.raf = requestAnimationFrame(step); }
+  }
+  async function end(drop) {
+    if (!st) return;
+    clearTimeout(st.timer);
+    const s0 = st; st = null;
+    if (!s0.on) return;
+    cancelAnimationFrame(s0.raf);
+    s0.ghost.remove(); s0.bar.remove();
+    s0.row.classList.remove('dragging');
+    document.body.classList.remove('is-dragging');
+    justDragged = true; setTimeout(() => (justDragged = false), 80);
+    const t = drop && s0.over;
+    s0.over?.classList.remove('drop-over');
+    if (!t) return;
+    const sid = t.dataset.dropSec || null;
+    await setSection(s0.L.id, s0.ids, sid);
+    if (ui.selecting) { ui.selecting = false; ui.sel.clear(); }
+    const name = sectionsOf(s0.L).find((x) => x.id === sid)?.name;
+    toast(s0.ids.length > 1 ? `${s0.ids.length} articles rangés${name ? ` dans « ${name} »` : ''}` : name ? `Rangé dans « ${name} »` : 'Retiré de la sous-catégorie');
+    render();
+  }
+  list.addEventListener('pointerdown', (e) => {
+    const row = e.target.closest('.row');
+    const L = currentList();
+    if (!row || !L || !sectionsOf(L).length || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    st = { row, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, touch: e.pointerType !== 'mouse', on: false, id: e.pointerId };
+    if (st.touch) st.timer = setTimeout(() => st && !st.on && begin(), 350);
+  });
+  addEventListener('pointermove', (e) => {
+    if (!st || e.pointerId !== st.id) return;
+    const far = Math.hypot(e.clientX - st.x0, e.clientY - st.y0);
+    if (!st.on) {
+      if (st.touch) { if (far > 10) { clearTimeout(st.timer); st = null; } return; } // l'utilisateur fait défiler
+      if (far < 6) return;
+      st.x = e.clientX; st.y = e.clientY;
+      begin();
+    }
+    e.preventDefault();
+    move(e.clientX, e.clientY);
+  });
+  // sur mobile, bloque le défilement de la page pendant qu'on glisse un article
+  addEventListener('touchmove', (e) => { if (st?.on) e.preventDefault(); }, { passive: false });
+  addEventListener('pointerup', (e) => { if (st && e.pointerId === st.id) end(true); });
+  addEventListener('pointercancel', (e) => { if (st && e.pointerId === st.id) { if (st.on) return; end(false); } });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && st?.on) { st.over = null; end(false); } });
+  list.addEventListener('contextmenu', (e) => { if (st || list.classList.contains('dnd')) e.preventDefault(); });
+  list.addEventListener('click', (e) => { if (justDragged) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  list.addEventListener('dragstart', (e) => e.preventDefault());
+})();
 
 // Sous-listes, sélection, export, partage
 async function doExport(items, title, extra = {}) {
