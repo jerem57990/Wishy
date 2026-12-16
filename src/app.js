@@ -246,6 +246,7 @@ function render() {
   renderList();
   renderPromos();
   renderDash();
+  renderXmas();
   renderCabinePick();
   renderLooks();
   renderSettings();
@@ -309,7 +310,8 @@ function rowHTML(it) {
   </li>`;
 }
 
-function currentList() { return (db.lists || []).find((l) => l.id === ui.list) || null; }
+const userLists = () => (db.lists || []).filter((l) => l.kind !== 'xmas');
+function currentList() { return userLists().find((l) => l.id === ui.list) || null; }
 function renderList() {
   const L = currentList();
   if (ui.list && !L) ui.list = null;
@@ -352,7 +354,7 @@ function renderPromos() {
 const listItems = (L) => db.items.filter((i) => L.itemIds.includes(i.id));
 async function saveLists(lists) { db.lists = lists; await api.setLists(lists); }
 function renderListsBar() {
-  const lists = db.lists || [];
+  const lists = userLists();
   $('#listsBar').innerHTML = `<button class="lchip ${!ui.list ? 'active' : ''}" data-list="">Toute la wishlist</button>`
     + lists.map((l) => `<button class="lchip ${ui.list === l.id ? 'active' : ''}" data-list="${l.id}">${esc(l.name)}<small>${listItems(l).length}</small></button>`).join('')
     + '<button class="lchip add" data-newlist>＋ Nouvelle liste</button>'
@@ -458,7 +460,7 @@ async function addToList(listId, ids) {
 }
 function openListMenu(anchor, ids) {
   const m = $('#listMenu');
-  m.innerHTML = (db.lists || []).map((l) => `<button data-to="${l.id}">${esc(l.name)}</button>`).join('') + ((db.lists || []).length ? '<hr>' : '') + '<button data-to="__new">＋ Nouvelle liste…</button>';
+  m.innerHTML = userLists().map((l) => `<button data-to="${l.id}">${esc(l.name)}</button>`).join('') + (userLists().length ? '<hr>' : '') + '<button data-to="__new">＋ Nouvelle liste…</button>';
   m.hidden = false;
   const r = anchor.getBoundingClientRect();
   m.style.left = Math.min(r.left, innerWidth - m.offsetWidth - 10) + 'px';
@@ -860,7 +862,7 @@ function openDrawer(id, refreshOnly = false) {
       </div>
       <div class="d-section">
         <h4>Listes</h4>
-        <div class="d-lists">${(db.lists || []).filter((l) => l.itemIds.includes(it.id)).map((l) => { const sid = sectionIdOf(l, it.id), sec = sectionsOf(l).find((x) => x.id === sid); return `<span class="lchip-pair"><button class="lchip" data-golist="${l.id}">${esc(l.name)}${sec ? ` › ${esc(sec.name)}` : ''}</button>${!l.advent ? `<button class="lchip sub" data-dsec="${l.id}" title="Choisir la sous-catégorie">${sectionsOf(l).length ? (sec ? '✎' : '＋ Sous-catégorie') : '＋ Sous-catégorie'}</button>` : ''}</span>`; }).join('')}<button class="lchip add" data-dact="addto">＋ Ajouter à une liste</button></div>
+        <div class="d-lists">${userLists().filter((l) => l.itemIds.includes(it.id)).map((l) => { const sid = sectionIdOf(l, it.id), sec = sectionsOf(l).find((x) => x.id === sid); return `<span class="lchip-pair"><button class="lchip" data-golist="${l.id}">${esc(l.name)}${sec ? ` › ${esc(sec.name)}` : ''}</button>${!l.advent ? `<button class="lchip sub" data-dsec="${l.id}" title="Choisir la sous-catégorie">${sectionsOf(l).length ? (sec ? '✎' : '＋ Sous-catégorie') : '＋ Sous-catégorie'}</button>` : ''}</span>`; }).join('')}<button class="lchip add" data-dact="addto">＋ Ajouter à une liste</button></div>
       </div>
       <button class="danger" data-act="delete">Retirer de la wishlist</button>
     </div>`;
@@ -1067,6 +1069,7 @@ function switchView(v) {
   $('#main').scrollTop = 0;
   if (v === 'depenses') initPiggy();
   if (v === 'depenses' && !bars) { bars = createBarsScene($('#bars3d'), { onSelect: (i) => { ui.monthOffset = i - 11; renderMonth(monthsWindow()[i]); } }); renderDash(); }
+  if (v === 'noel') renderXmas();
   if (v === 'cabine') { initCabine(); switchStyle(ui.style || 'cabine'); }
 }
 
@@ -1177,6 +1180,177 @@ for (const sel of ['#itemList', '#promoList']) {
   list.addEventListener('click', (e) => { if (justDragged) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   list.addEventListener('dragstart', (e) => e.preventDefault());
 })();
+
+// ---------- Achats de Noël ----------
+// Un plan par année, enregistré comme une liste spéciale (kind: 'xmas') pour profiter de la synchro PC ↔ iPhone.
+// people: [{ id, name, budget, gifts: [{ id, itemId?, title, price, store, url, note, bought }] }]
+const xmasYear = () => { const d = new Date(); return d.getMonth() === 0 && d.getDate() < 15 ? d.getFullYear() - 1 : d.getFullYear(); };
+const xmasPlan = () => (db.lists || []).find((l) => l.kind === 'xmas' && l.year === (ui.xmYear || xmasYear()));
+async function saveXmas(fn) {
+  const y = ui.xmYear || xmasYear();
+  const cur = xmasPlan() || { id: `xmas-${y}`, kind: 'xmas', year: y, name: `Achats de Noël ${y}`, itemIds: [], people: [], createdAt: new Date().toISOString(), shareToken: null };
+  const next = fn({ ...cur, people: (cur.people || []).map((p) => ({ ...p, gifts: [...(p.gifts || [])] })) });
+  await saveLists([...(db.lists || []).filter((l) => l.id !== cur.id), next]);
+  renderXmas();
+}
+// un cadeau lié à un article de la wishlist reprend son nom, sa photo et son prix à jour
+const giftView = (g) => {
+  const it = g.itemId ? db.items.find((i) => i.id === g.itemId) : null;
+  return { ...g, it, title: g.title || it?.title || 'Cadeau', price: g.price ?? (it ? bestPrice(it)?.price ?? it.price : null), url: g.url || it?.url || '', store: g.store || it?.store || '' };
+};
+function renderXmas() {
+  if (!$('#xmPeople')) return;
+  const P = xmasPlan();
+  const people = P?.people || [];
+  const all = people.flatMap((p) => p.gifts.map(giftView));
+  const done = all.filter((g) => g.bought), sum = (a) => a.reduce((s, g) => s + (+g.price || 0), 0);
+  const years = [...new Set([xmasYear(), ...(db.lists || []).filter((l) => l.kind === 'xmas').map((l) => l.year)])].sort((a, b) => b - a);
+  const pct = all.length ? Math.round((done.length / all.length) * 100) : 0;
+  $('#xmHero').innerHTML = `
+    <div class="xm-top"><div><p class="xm-kicker">🎁 Achats de Noël</p><h2>${all.length ? `${done.length} cadeau${done.length > 1 ? 'x' : ''} sur ${all.length} acheté${all.length > 1 ? 's' : ''}` : 'Prépare tes cadeaux'}</h2></div>
+      ${years.length > 1 ? `<select id="xmYear">${years.map((y) => `<option value="${y}" ${y === (ui.xmYear || xmasYear()) ? 'selected' : ''}>${y}</option>`).join('')}</select>` : `<span class="xm-year">${ui.xmYear || xmasYear()}</span>`}</div>
+    <div class="xm-bar"><i style="width:${pct}%"></i></div>
+    <div class="xm-stats">
+      <div><b>${eur(sum(done))}</b><span>déjà dépensé</span></div>
+      <div><b>${eur(sum(all) - sum(done))}</b><span>reste à acheter</span></div>
+      <div><b>${people.length}</b><span>personne${people.length > 1 ? 's' : ''}</span></div>
+    </div>`;
+  const f = ui.xmFilter || 'all';
+  $$('#xmFilter .chip').forEach((c) => c.classList.toggle('active', c.dataset.xf === f));
+  if (!people.length) {
+    $('#xmPeople').innerHTML = `<div class="xm-empty"><div class="xm-empty-ic">🎄</div><h3>Pour qui sont tes cadeaux ?</h3><p>Ajoute une personne (Maman, Papa, ta copine…), puis note ses cadeaux : depuis ta wishlist ou à la main. Coche-les au fur et à mesure de tes achats.</p><button class="btn-sun" data-xa="person">＋ Ajouter une personne</button></div>`;
+    return;
+  }
+  $('#xmPeople').innerHTML = people.map((p) => {
+    const gs = p.gifts.map(giftView), d = gs.filter((g) => g.bought);
+    const shown = gs.filter((g) => f === 'all' || (f === 'done' ? g.bought : !g.bought));
+    const total = sum(gs), over = p.budget && total > p.budget;
+    const state = !gs.length ? '' : d.length === gs.length ? '<span class="xm-ok">✓ Tout est acheté</span>' : `<span class="xm-todo">${gs.length - d.length} à acheter</span>`;
+    return `<article class="xm-card ${gs.length && d.length === gs.length ? 'complete' : ''}" data-pid="${p.id}">
+      <header>
+        <div class="xm-avatar">${esc((p.name || '?').trim()[0]?.toUpperCase() || '?')}</div>
+        <div class="xm-who"><h3>${esc(p.name)}</h3><p>${gs.length} cadeau${gs.length > 1 ? 'x' : ''} · ${eur(total)}${p.budget ? ` <span class="${over ? 'xm-over' : ''}">/ budget ${eur0(p.budget)}</span>` : ''}</p></div>
+        ${state}
+        <button class="icon-btn xm-more" data-xa="pmenu" title="Options">⋯</button>
+      </header>
+      ${p.budget ? `<div class="xm-bud"><i class="${over ? 'over' : ''}" style="width:${Math.min(100, (total / p.budget) * 100)}%"></i></div>` : ''}
+      <ul class="xm-gifts">${shown.map((g) => `<li class="xm-gift ${g.bought ? 'bought' : ''}" data-gid="${g.id}">
+        <button class="xm-check" data-xa="toggle" aria-label="${g.bought ? 'Marquer comme non acheté' : 'Marquer comme acheté'}">${g.bought ? '✓' : ''}</button>
+        ${g.it ? thumbHTML(g.it) : '<div class="thumb xm-thumb">🎁</div>'}
+        <div class="xm-g-main"><strong>${esc(g.title)}</strong><small>${[g.store, g.note].filter(Boolean).map(esc).join(' · ') || (g.it ? 'Depuis ta wishlist' : 'Ajouté à la main')}</small></div>
+        <b class="xm-price">${g.price != null && g.price !== '' ? eur(+g.price) : '—'}</b>
+        ${g.url ? `<a class="xm-link" href="${esc(g.url)}" target="_blank" rel="noopener" data-xa="link" title="Ouvrir le lien">↗</a>` : ''}
+      </li>`).join('') || `<li class="xm-none">${gs.length ? (f === 'done' ? 'Rien d\'acheté pour l\'instant' : 'Tout est acheté 🎉') : 'Aucun cadeau pour l\'instant'}</li>`}</ul>
+      <button class="xm-add" data-xa="gift">＋ Ajouter un cadeau</button>
+    </article>`;
+  }).join('');
+}
+async function addPerson() {
+  const name = await askText('Nouvelle personne', 'Pour qui sont les cadeaux ?', '', 'Ajouter');
+  if (name) await saveXmas((P) => ({ ...P, people: [...P.people, { id: newId(), name, budget: null, gifts: [] }] }));
+}
+$('#xmAddPerson').addEventListener('click', addPerson);
+$('#xmFilter').addEventListener('click', (e) => { const c = e.target.closest('[data-xf]'); if (c) { ui.xmFilter = c.dataset.xf; renderXmas(); } });
+$('#xmHero').addEventListener('change', (e) => { if (e.target.id === 'xmYear') { ui.xmYear = +e.target.value; renderXmas(); } });
+$('#xmPeople').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-xa]');
+  const card = e.target.closest('[data-pid]'), pid = card?.dataset.pid, gid = e.target.closest('[data-gid]')?.dataset.gid;
+  const a = b?.dataset.xa;
+  if (a === 'link') return; // le lien s'ouvre normalement
+  if (a === 'person') return addPerson();
+  if (a === 'toggle') {
+    e.stopPropagation();
+    let now;
+    await saveXmas((P) => ({ ...P, people: P.people.map((p) => (p.id !== pid ? p : { ...p, gifts: p.gifts.map((g) => (g.id !== gid ? g : { ...g, bought: (now = !g.bought) })) })) }));
+    navigator.vibrate?.(10);
+    if (now) { const P = xmasPlan(); const p = P.people.find((x) => x.id === pid); if (p.gifts.every((g) => g.bought)) { toast(`Tous les cadeaux de ${p.name} sont achetés 🎉`); confetti(card); } }
+    return;
+  }
+  if (a === 'gift') return openGift(pid, null);
+  if (a === 'pmenu') return personMenu(b, pid);
+  if (gid) openGift(pid, gid);
+});
+function personMenu(anchor, pid) {
+  const p = xmasPlan()?.people.find((x) => x.id === pid);
+  if (!p) return;
+  const m = $('#listMenu');
+  m.innerHTML = `<p class="lm-title">${esc(p.name)}</p><button data-pm="rename">Renommer</button><button data-pm="budget">${p.budget ? 'Modifier le budget' : 'Fixer un budget'}</button><button data-pm="up">Monter</button><hr><button data-pm="delete">Retirer cette personne</button>`;
+  m.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  m.style.left = Math.max(10, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 10)) + 'px';
+  m.style.top = (r.bottom + 8 + m.offsetHeight < innerHeight ? r.bottom + 8 : r.top - m.offsetHeight - 8) + 'px';
+  m.onclick = async (e) => {
+    const x = e.target.closest('[data-pm]');
+    if (!x) return;
+    m.hidden = true;
+    const upd = (fn) => saveXmas((P) => ({ ...P, people: P.people.map((q) => (q.id === pid ? fn(q) : q)) }));
+    if (x.dataset.pm === 'rename') { const name = await askText('Renommer', 'Nom', p.name, 'Renommer'); if (name) await upd((q) => ({ ...q, name })); }
+    if (x.dataset.pm === 'budget') {
+      const v = await askText('Budget', `Budget pour ${p.name} en € (vide pour aucun)`, p.budget ?? '', 'Enregistrer');
+      const n = v == null ? null : parseFloat(String(v).replace(',', '.'));
+      await upd((q) => ({ ...q, budget: n > 0 ? n : null }));
+    }
+    if (x.dataset.pm === 'up') await saveXmas((P) => { const i = P.people.findIndex((q) => q.id === pid); if (i > 0) [P.people[i - 1], P.people[i]] = [P.people[i], P.people[i - 1]]; return P; });
+    if (x.dataset.pm === 'delete' && confirm(`Retirer ${p.name} et ses ${p.gifts.length} cadeau(x) de ta liste de Noël ?`)) await saveXmas((P) => ({ ...P, people: P.people.filter((q) => q.id !== pid) }));
+  };
+}
+let giftCtx = null;
+function openGift(pid, gid) {
+  const P = xmasPlan();
+  const p = P?.people.find((x) => x.id === pid);
+  if (!p) return;
+  const g = gid ? p.gifts.find((x) => x.id === gid) : null;
+  giftCtx = { pid, gid, itemId: g?.itemId || null };
+  $('#giftTitle').textContent = g ? 'Modifier le cadeau' : 'Nouveau cadeau';
+  $('#giftFor').textContent = `Pour ${p.name}`;
+  $('#gName').value = g?.title || ''; $('#gPrice').value = g?.price ?? ''; $('#gStore').value = g?.store || ''; $('#gUrl').value = g?.url || ''; $('#gNote').value = g?.note || '';
+  $('#gBought').checked = !!g?.bought;
+  $('#giftDel').hidden = !g;
+  $('#giftPick').hidden = true; $('#giftSearch').value = '';
+  renderGiftLinked();
+  const d = $('#giftDlg');
+  d.returnValue = '';
+  d.showModal();
+  if (!g) setTimeout(() => $('#gName').focus(), 30);
+}
+function renderGiftLinked() {
+  const it = giftCtx?.itemId ? db.items.find((i) => i.id === giftCtx.itemId) : null;
+  $('#giftLinked').hidden = !it;
+  $('#giftPickBtn').textContent = it ? '↺ Choisir un autre article' : '♡ Choisir dans ma wishlist';
+  $('#gName').placeholder = it ? it.title : 'Bougie parfumée, carte cadeau…';
+  $('#gPrice').placeholder = it ? String(bestPrice(it)?.price ?? it.price ?? '') : '25';
+  if (it) $('#giftLinked').innerHTML = `${thumbHTML(it)}<div><strong>${esc(it.title)}</strong><small>${esc(it.store || '')}${it.price != null ? ' · ' + eur(bestPrice(it)?.price ?? it.price) : ''} · prix suivi automatiquement</small></div><button type="button" class="icon-btn" id="giftUnlink" title="Délier">✕</button>`;
+}
+function renderGiftPick() {
+  const q = $('#giftSearch').value.trim().toLowerCase();
+  const its = db.items.filter((i) => i.status !== 'removed' && (!q || `${i.title} ${i.store} ${i.brand || ''}`.toLowerCase().includes(q))).slice(0, 60);
+  $('#giftPickList').innerHTML = its.map((i) => `<li data-pick="${i.id}" class="${i.id === giftCtx.itemId ? 'on' : ''}">${thumbHTML(i)}<span>${esc(i.title)}</span><b>${i.price != null ? eur(bestPrice(i)?.price ?? i.price) : ''}</b></li>`).join('') || '<li class="muted">Aucun article trouvé</li>';
+}
+$('#giftPickBtn').addEventListener('click', () => { const o = $('#giftPick').hidden; $('#giftPick').hidden = !o; if (o) { renderGiftPick(); $('#giftSearch').focus(); } });
+$('#giftSearch').addEventListener('input', renderGiftPick);
+$('#giftPickList').addEventListener('click', (e) => {
+  const li = e.target.closest('[data-pick]');
+  if (!li) return;
+  giftCtx.itemId = li.dataset.pick;
+  // le nom et le prix suivent l'article ; on ne garde que ce que l'utilisateur a tapé
+  $('#giftPick').hidden = true;
+  renderGiftLinked();
+});
+$('#giftLinked').addEventListener('click', (e) => { if (e.target.closest('#giftUnlink')) { giftCtx.itemId = null; renderGiftLinked(); } });
+$('#giftForm').addEventListener('submit', (e) => { if (e.submitter?.value === 'ok' && !giftCtx.itemId && !$('#gName').value.trim()) { e.preventDefault(); $('#gName').focus(); toast('Donne un nom au cadeau', 'err'); } });
+$('#giftDlg').addEventListener('close', async () => {
+  const r = $('#giftDlg').returnValue, c = giftCtx;
+  if (!c || (r !== 'ok' && r !== 'delete')) return;
+  if (r === 'delete' && !confirm('Supprimer ce cadeau ?')) return;
+  const price = $('#gPrice').value === '' ? null : Math.max(0, parseFloat($('#gPrice').value));
+  const gift = { id: c.gid || newId(), itemId: c.itemId || null, title: $('#gName').value.trim(), price: Number.isFinite(price) ? price : null, store: $('#gStore').value.trim(), url: $('#gUrl').value.trim(), note: $('#gNote').value.trim(), bought: $('#gBought').checked };
+  await saveXmas((P) => ({ ...P, people: P.people.map((p) => {
+    if (p.id !== c.pid) return p;
+    if (r === 'delete') return { ...p, gifts: p.gifts.filter((g) => g.id !== c.gid) };
+    return { ...p, gifts: c.gid ? p.gifts.map((g) => (g.id === c.gid ? gift : g)) : [...p.gifts, gift] };
+  }) }));
+  toast(r === 'delete' ? 'Cadeau supprimé' : c.gid ? 'Cadeau modifié' : 'Cadeau ajouté');
+});
 
 // Sous-listes, sélection, export, partage
 async function doExport(items, title, extra = {}) {
