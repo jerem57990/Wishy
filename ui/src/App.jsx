@@ -4,6 +4,7 @@ import { Search } from 'lucide-react';
 import { Header, BottomNav, Marquee, VIEWS } from '@/components/Chrome';
 import { QuickView } from '@/components/QuickView';
 import { Wishlist } from '@/pages/Wishlist';
+import { Product } from '@/pages/Product';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useDb } from '@/lib/useDb';
@@ -30,6 +31,9 @@ export default function App() {
   const [db, reload] = useDb();
   const [view, setView] = useState('wishlist');
   const [openId, setOpenId] = useState(null);
+  const [itemId, setItemId] = useState(null);
+  const [listId, setListId] = useState(null);
+  const back = useRef({ view: 'wishlist', y: 0 });
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const addRef = useRef(null);
@@ -39,6 +43,10 @@ export default function App() {
   const promoCount = wishItems(db).filter((i) => dropOf(i) || atTarget(i)).length;
   const item = openId ? db.items.find((i) => i.id === openId) : null;
   const go = (v) => { setView(v); window.scrollTo({ top: 0 }); };
+  // Sur téléphone, un article s'ouvre en page entière ; sur PC, en aperçu rapide (comme une boutique)
+  const showPage = (id) => { setOpenId(null); if (view !== 'item') back.current = { view, y: window.scrollY }; setItemId(id); setView('item'); };
+  const open = (id) => (window.matchMedia('(max-width: 767px)').matches ? showPage(id) : setOpenId(id));
+  const goBack = () => { const b = back.current; setView(b.view); setItemId(null); requestAnimationFrame(() => window.scrollTo({ top: b.y })); };
   const focusAdd = () => { go('wishlist'); setTimeout(() => { addRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); addRef.current?.focus({ preventScroll: true }); }, 50); };
 
   return (
@@ -57,7 +65,9 @@ export default function App() {
       )}
       <main>
         {view === 'wishlist' ? (
-          <Wishlist db={db} reload={reload} query={query} addRef={addRef} onOpen={setOpenId} />
+          <Wishlist db={db} reload={reload} query={query} addRef={addRef} onOpen={open} listId={listId} setListId={setListId} />
+        ) : view === 'item' ? (
+          <Product db={db} id={itemId} reload={reload} onBack={goBack} onOpen={showPage} onGoList={(id) => { setListId(id); go('wishlist'); }} />
         ) : (
           <section className="mx-auto flex max-w-[1400px] flex-col items-start gap-4 px-4 pb-32 pt-16 md:px-12">
             <h1 className="m-0 text-4xl font-semibold tracking-[-.03em]">{VIEWS.find((v) => v.id === view)?.label}</h1>
@@ -67,7 +77,7 @@ export default function App() {
         )}
       </main>
       <BottomNav view={view} onView={go} promoCount={promoCount} />
-      <QuickView item={item} onClose={() => setOpenId(null)} onChanged={reload} />
+      <QuickView item={item} onClose={() => setOpenId(null)} onChanged={reload} onDetails={showPage} />
       <Toaster position="bottom-center" offset={88} toastOptions={{ unstyled: true, classNames: { toast: 'flex items-center gap-3 bg-cta px-5 py-3.5 text-[15px] text-cta-ink shadow-[0_12px_32px_-8px_rgba(0,0,0,.35)] before:size-2 before:rounded-full before:bg-promo' } }} />
     </>
   );

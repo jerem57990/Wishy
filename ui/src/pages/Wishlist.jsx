@@ -90,8 +90,7 @@ function NewListDialog({ open, onOpenChange, onCreate }) {
   );
 }
 
-export function Wishlist({ db, reload, query, addRef, onOpen }) {
-  const [listId, setListId] = useState(null);
+export function Wishlist({ db, reload, query, addRef, onOpen, listId, setListId }) {
   const [section, setSection] = useState(null);
   const [cat, setCat] = useState('all');
   const [sort, setSort] = useState('recent');

@@ -41,7 +41,7 @@ export function Header({ view, onView, promoCount, searchOpen, onSearch, onAdd }
         <button onClick={() => onView('wishlist')} className="cursor-pointer" aria-label="Wishy, accueil"><Logo /></button>
         <nav aria-label="Navigation principale" className="hidden flex-1 justify-center gap-7 md:flex">
           {VIEWS.filter((v) => !v.mobileOnly).map((v) => (
-            <button key={v.id} onClick={() => onView(v.id)} aria-current={view === v.id ? 'page' : undefined}
+            <button key={v.id} onClick={() => onView(v.id)} aria-current={view === v.id || (v.id === 'wishlist' && view === 'item') ? 'page' : undefined}
               className={cn('relative cursor-pointer py-2.5 text-[15px] transition-colors hover:text-ink', view === v.id ? 'font-semibold text-ink' : 'text-ink-2')}>
               {v.label}
               {v.id === 'promos' && promoCount > 0 && <span className="ml-1.5 inline-grid min-w-5 place-items-center bg-promo px-1 text-xs font-bold text-promo-ink tabular">{promoCount}</span>}
@@ -65,7 +65,7 @@ export function BottomNav({ view, onView, promoCount }) {
   return (
     <nav aria-label="Navigation principale" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-page/95 px-2 pb-[max(10px,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-sm md:hidden">
       {VIEWS.filter((v) => !v.desktopOnly).map(({ id, label, Icon }) => {
-        const on = view === id || (id === 'plus' && ['style', 'reglages'].includes(view));
+        const on = view === id || (id === 'plus' && ['style', 'reglages'].includes(view)) || (id === 'wishlist' && view === 'item');
         return (
           <button key={id} onClick={() => onView(id)} aria-current={on ? 'page' : undefined}
             className={cn('relative flex min-h-[52px] flex-1 cursor-pointer flex-col items-center justify-center gap-1 text-[11px] transition-colors', on ? 'font-bold text-ink' : 'font-medium text-ink-2')}>

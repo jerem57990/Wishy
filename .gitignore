@@ -5,3 +5,4 @@ pwa/
 .DS_Store
 tmp-test/
 ui/dist/
+ui/preview/
