@@ -1,0 +1,93 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/hanken-grotesk';
+
+/* Mode sombre : suit le réglage du téléphone ou du PC (classe .dark posée par main.jsx) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Jetons de design Wishy : « vitrine » */
+@theme {
+  --font-sans: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: var(--w-ink);
+  --color-ink-2: var(--w-ink-2);
+  --color-page: var(--w-page);
+  --color-soft: var(--w-soft);
+  --color-photo: var(--w-photo);
+  --color-line: var(--w-line);
+  --color-line-strong: var(--w-line-strong);
+  --color-cta: var(--w-cta);
+  --color-cta-ink: var(--w-cta-ink);
+  --color-cta-hover: var(--w-cta-hover);
+  --color-promo: #ffd21f;
+  --color-promo-ink: #121212;
+  --color-danger: var(--w-danger);
+
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-marquee: marquee 40s linear infinite;
+  --animate-shimmer: shimmer 1.1s linear infinite;
+
+  @keyframes marquee { to { transform: translateX(-50%); } }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+}
+
+:root {
+  --w-ink: #121212;
+  --w-ink-2: #616161;
+  --w-page: #ffffff;
+  --w-soft: #f4f4f1;
+  --w-photo: #f4f4f1;
+  --w-line: #e8e8e6;
+  --w-line-strong: #cfcfcb;
+  --w-cta: #121212;
+  --w-cta-ink: #ffffff;
+  --w-cta-hover: #3a3a3a;
+  --w-danger: #b42318;
+  color-scheme: light;
+}
+.dark {
+  --w-ink: #f5f5f3;
+  --w-ink-2: #a3a3a0;
+  --w-page: #0f0f0f;
+  --w-soft: #171716;
+  --w-photo: #1e1e1c;
+  --w-line: #2c2c2a;
+  --w-line-strong: #3d3d3a;
+  --w-cta: #f5f5f3;
+  --w-cta-ink: #0f0f0f;
+  --w-cta-hover: #d6d6d2;
+  --w-danger: #f97066;
+  color-scheme: dark;
+}
+
+html, body, #root { min-height: 100%; }
+body {
+  margin: 0;
+  background: var(--w-page);
+  color: var(--w-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+:focus-visible { outline: 2px solid var(--w-ink); outline-offset: 3px; }
+.tabular { font-variant-numeric: tabular-nums; }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Les photos produit à fond blanc se fondent dans le fond gris clair, comme sur une boutique */
+.photo-blend { mix-blend-mode: multiply; }
+.dark .photo-blend { mix-blend-mode: normal; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+@keyframes sheet-down { to { transform: translateY(100%); } }
+@keyframes sheet-left { from { transform: translateX(100%); } }
+@keyframes sheet-right { to { transform: translateX(100%); } }
+
+/* Rayon du carrousel 3D */
+[data-ring] { --rz: 118px; }
+@media (min-width: 768px) { [data-ring] { --rz: 150px; } }

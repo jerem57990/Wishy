@@ -4,3 +4,4 @@ pwa/
 *.log
 .DS_Store
 tmp-test/
+ui/dist/
