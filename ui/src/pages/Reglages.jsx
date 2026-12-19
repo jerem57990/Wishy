@@ -165,6 +165,15 @@ export function Reglages({ db, reload }) {
 
       <h2 className="m-0 mt-10 text-[13px] font-semibold text-ink-2">Application</h2>
       {desktop && <Updates />}
+      {platform !== 'demo' && (
+        <Row title="Ancienne interface" desc="Tu préfères l'interface d'avant ? Tu peux y revenir, avec les mêmes données. Un bouton dans ses Réglages te ramène ici.">
+          <Button variant="outline" size="sm" onClick={async () => {
+            if (platform === 'web') { localStorage.setItem('wishy-ui', 'classic'); location.href = './classic/'; return; }
+            toast("Wishy redémarre avec l'ancienne interface…");
+            await api.setSettings({ legacyUI: true });
+          }}>Revenir à l'ancienne interface</Button>
+        </Row>
+      )}
       <Row title="Sauvegarde" desc="Exporte ou restaure toute ta wishlist et tes achats.">
         <Button variant="outline" size="sm" onClick={exportData}>Exporter</Button>
         <label className="inline-flex h-11 cursor-pointer items-center border border-ink px-4 text-[15px] font-semibold hover:bg-soft focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">Importer<input type="file" accept=".json" className="sr-only" onChange={importData} /></label>

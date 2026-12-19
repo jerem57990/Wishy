@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const out = path.join(root, 'pwa');
 fs.rmSync(out, { recursive: true, force: true });
 
-// 1. Interface (React) : index.html + assets/
+// 1. Nouvelle interface (React) : index.html + assets/
 await viteBuild({ configFile: path.join(root, 'ui', 'vite.config.js'), logLevel: 'warn', build: { outDir: out, emptyOutDir: true } });
 
 // 2. Fichiers web, et ce dont ils ont besoin
@@ -58,7 +58,33 @@ fs.writeFileSync(path.join(out, 'index.html'), html);
 const boot = path.join(out, 'web-boot.js');
 fs.writeFileSync(boot, fs.readFileSync(boot, 'utf8').replace('__WISHY_ENTRY__', entry[1]));
 
-// 5. Service worker : liste des fichiers à garder hors-ligne
+// 5. Ancienne interface (src/), gardée dans classic/ pour pouvoir y revenir depuis les Réglages
+{
+  const cl = path.join(out, 'classic');
+  fs.cpSync(path.join(root, 'src'), cl, { recursive: true });
+  fs.rmSync(path.join(cl, 'demo-api.js'), { force: true });
+  fs.cpSync(path.join(root, 'web', 'classic'), cl, { recursive: true });
+  for (const f of ['web-api.js', 'web-tryon.js', 'config.js']) fs.copyFileSync(path.join(root, 'web', f), path.join(cl, f));
+  fs.copyFileSync(path.join(root, 'sync-core.mjs'), path.join(cl, 'sync-core.mjs'));
+  for (const f of ['supabase.js', 'gradio.js']) fs.copyFileSync(path.join(out, 'vendor', f), path.join(cl, 'vendor', f));
+  let h = fs.readFileSync(path.join(cl, 'index.html'), 'utf8');
+  h = h
+    .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; connect-src * data: blob:; worker-src 'self'" />`)
+    .replace('<title>Wishy</title>', `<title>Wishy</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#eef0f4" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Wishy" />
+  <link rel="manifest" href="../manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />`)
+    .replace('<link rel="stylesheet" href="styles.css" />', '<link rel="stylesheet" href="styles.css" />\n  <link rel="stylesheet" href="mobile.css" />')
+    .replaceAll('../assets/icon.png', '../assets/icon.png')
+    .replace('<script type="module" src="app.js"></script>', '<script type="module" src="web-boot.js"></script>');
+  fs.writeFileSync(path.join(cl, 'index.html'), h);
+}
+
+// 6. Service worker : liste des fichiers à garder hors-ligne
 const files = [];
 (function walk(d, rel = '') {
   for (const f of fs.readdirSync(d)) {

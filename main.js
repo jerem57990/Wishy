@@ -2,7 +2,9 @@ const { app, BrowserWindow, ipcMain, Tray, Menu, Notification, globalShortcut, c
 const path = require('path');
 const fs = require('fs');
 // Nouvelle interface (React) si elle a été construite (npm run ui:build), sinon l'ancienne
-const NEW_UI = fs.existsSync(path.join(__dirname, 'app-ui', 'index.html'));
+const HAS_NEW_UI = fs.existsSync(path.join(__dirname, 'app-ui', 'index.html'));
+// réglage « ancienne interface » : on peut revenir à l'interface d'avant à tout moment
+const useNewUI = () => HAS_NEW_UI && !db?.settings?.legacyUI;
 const { fetchProduct, keepFx, guardPrice } = require('./scraper');
 const { tryOn, download } = require('./tryon');
 const { autoUpdater } = require('electron-updater');
@@ -62,6 +64,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 
 // ---------- Fenêtre widget ----------
 function createWindow() {
+  const NEW_UI = useNewUI();
   const { workArea } = screen.getPrimaryDisplay();
   const W = 1180, H = 780;
   win = new BrowserWindow({
@@ -351,6 +354,8 @@ function registerIpc() {
     if ('autostart' in patch) app.setLoginItemSettings({ openAtLogin: !!patch.autostart, args: ['--hidden'] });
     if ('checkHours' in patch) scheduleChecks();
     save({ settings: 'monthlyBudget' in patch || 'hfToken' in patch });
+    // changement d'interface : la fenêtre n'a pas le même style, on relance Wishy
+    if ('legacyUI' in patch) setTimeout(() => { quitting = true; app.relaunch(); app.exit(0); }, 400);
     return db.settings;
   });
   ipcMain.handle('data:import', (_, data) => { if (data && Array.isArray(data.items)) { db = { ...DEFAULT, ...data }; save(); } return db; });

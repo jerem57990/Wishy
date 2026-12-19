@@ -7,7 +7,7 @@ function newToken() {
 }
 
 async function appUrl(api) {
-  if (api.platform === 'web') return location.origin + location.pathname.replace(/[^/]*$/, '');
+  if (api.platform === 'web') return location.origin + location.pathname.replace(/[^/]*$/, '').replace(/classic\/$/, '');
   const st = api.cloudStatus ? await api.cloudStatus() : null;
   return st?.appUrl || APP_URL_FALLBACK;
 }

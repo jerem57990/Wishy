@@ -2,6 +2,9 @@
 import api, { supabase, startSync, syncNow, syncStatus, resetLocal } from './web-api.js';
 import CONFIG from './config.js';
 
+// Interface choisie dans les Réglages : l'ancienne reste disponible dans classic/
+if (localStorage.getItem('wishy-ui') === 'classic') { location.replace('./classic/' + location.search + location.hash); await new Promise(() => {}); }
+
 const isStandalone = () => window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 
 // Service worker (hors-ligne + notifications)
