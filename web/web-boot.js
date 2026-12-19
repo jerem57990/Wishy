@@ -2,11 +2,9 @@
 import api, { supabase, startSync, syncNow, syncStatus, resetLocal } from './web-api.js';
 import CONFIG from './config.js';
 
-document.body.classList.add('web');
-const qu = document.querySelector('#quickUrl');
-if (qu && matchMedia('(max-width: 700px)').matches) qu.placeholder = "Colle le lien d'un article";
-const $ = (s, r = document) => r.querySelector(s);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// Interface choisie dans les Réglages : l'ancienne reste disponible dans classic/
+if (localStorage.getItem('wishy-ui') === 'classic') { location.replace('./classic/' + location.search + location.hash); await new Promise(() => {}); }
+
 const isStandalone = () => window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 
 // Service worker (hors-ligne + notifications)
@@ -33,21 +31,21 @@ async function ensureSession() {
   const { data: { session } } = await supabase.auth.getSession();
   if (session) return session;
   return new Promise((resolve) => {
-    const box = document.createElement('div');
-    box.className = 'login';
+    const box = document.createElement('main');
+    box.className = 'wl-login';
     box.innerHTML = `
-      <form class="login-card" novalidate>
-        <img src="assets/icon.png" alt="" class="login-icon" />
-        <h1>Wishy</h1>
-        <p class="login-sub">Connecte-toi pour retrouver ta wishlist sur ton iPhone et sur ton PC.</p>
+      <form class="wl-card" novalidate>
+        <span class="wl-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span>
+        <h1>wishy</h1>
+        <p class="wl-sub">Connecte-toi pour retrouver ta wishlist sur ton iPhone et sur ton PC.</p>
         <label>Email<input type="email" name="email" autocomplete="email" required /></label>
         <label>Mot de passe<input type="password" name="password" autocomplete="current-password" minlength="6" required /></label>
-        <p class="login-msg" role="status"></p>
-        <button class="btn-sun big-btn" name="login">Se connecter</button>
-        <button class="btn-ghost big-btn" name="signup" type="button">Créer mon compte</button>
+        <p class="wl-msg" role="status"></p>
+        <button class="wl-btn" name="login">Se connecter</button>
+        <button class="wl-btn wl-ghost" name="signup" type="button">Créer mon compte</button>
       </form>`;
     document.body.append(box);
-    const form = $('form', box), msg = $('.login-msg', box);
+    const form = box.querySelector('form'), msg = box.querySelector('.wl-msg');
     const go = async (mode) => {
       const email = form.email.value.trim(), password = form.password.value;
       if (!email || password.length < 6) { msg.textContent = 'Saisis ton email et un mot de passe de 6 caractères minimum.'; return; }
@@ -73,72 +71,30 @@ const session = await ensureSession();
 if (localStorage.getItem('wishy-user') && localStorage.getItem('wishy-user') !== session.user.id) resetLocal();
 localStorage.setItem('wishy-user', session.user.id);
 
-window.api = api;
-await import('./app.js');
-startSync();
-
-// ---------- Lien reçu (ex. ?add=https://…) ----------
-const params = new URLSearchParams(location.search);
-const toAdd = params.get('add') || params.get('url') || params.get('text');
-if (toAdd) {
-  history.replaceState(null, '', location.pathname + location.hash);
-  $('#quickUrl').value = toAdd;
-  $('#quickAdd').requestSubmit();
-}
-
-// ---------- Réglages propres à l'iPhone ----------
-const settings = $('#view-reglages .settings');
-const block = document.createElement('div');
-block.innerHTML = `
-  <div class="set"><div><strong>Compte</strong><span>${esc(session.user.email)} · <b id="syncState">synchronisation…</b></span></div><button class="btn-ghost" id="logoutBtn">Se déconnecter</button></div>
-  <div class="set"><div><strong>Notifications de promo sur l'iPhone</strong><span id="pushInfo"></span></div><button class="btn-ghost" id="pushBtn">Activer</button></div>
-  <div class="set col"><div><strong>Raccourci « Ajouter à Wishy »</strong><span>Pour ajouter un article depuis le bouton Partager de Safari ou d'une app de shopping, sans ouvrir Wishy. Colle cette clé dans le raccourci :</span></div>
-    <div class="token-row"><code id="addToken">…</code><button class="btn-ghost" id="copyToken">Copier</button></div>
-    <a href="#" id="shortcutHelp" class="link">Comment créer le raccourci</a></div>`;
-settings.prepend(...block.children);
-
-function renderSync(s) {
-  const el = $('#syncState');
-  if (!el) return;
-  el.textContent = s.state === 'error' ? `erreur de synchronisation (${s.error})` : s.state === 'sync' ? 'synchronisation…' : s.at ? 'synchronisé' : '';
-  el.className = s.state === 'error' ? 'warn' : '';
-}
-api.on('sync', renderSync);
-renderSync(syncStatus);
-$('#logoutBtn').addEventListener('click', async () => { await supabase.auth.signOut(); resetLocal(); localStorage.removeItem('wishy-user'); location.reload(); });
-
-// Notifications push
+// ---------- Fonctions propres à l'iPhone, utilisées par l'écran Réglages ----------
+const b64ToU8 = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); const b = atob(s + '='.repeat((4 - (s.length % 4)) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
 async function pushState() {
-  const info = $('#pushInfo'), btn = $('#pushBtn');
   if (!('PushManager' in window) || !swReg) {
-    info.textContent = isStandalone() ? "Ton iPhone ne prend pas en charge les notifications web (iOS 16.4 minimum)." : "Ajoute d'abord Wishy à ton écran d'accueil (Partager → Sur l'écran d'accueil), puis ouvre-le depuis son icône.";
-    btn.hidden = true;
-    return;
+    return { canToggle: false, info: isStandalone() ? 'Ton iPhone ne prend pas en charge les notifications web (iOS 16.4 minimum).' : "Ajoute d'abord Wishy à ton écran d'accueil (Partager, puis Sur l'écran d'accueil), puis ouvre-le depuis son icône." };
   }
   const sub = await swReg.pushManager.getSubscription();
-  info.textContent = sub ? 'Activées : tu es prévenu dès qu\'un prix baisse.' : 'Reçois une alerte dès qu\'un article de ta wishlist baisse.';
-  btn.textContent = sub ? 'Désactiver' : 'Activer';
-  btn.hidden = false;
+  return { canToggle: true, subscribed: !!sub, info: sub ? "Activées : tu es prévenu dès qu'un prix baisse." : "Reçois une alerte dès qu'un article de ta wishlist baisse." };
 }
-const b64ToU8 = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); const b = atob(s + '='.repeat((4 - (s.length % 4)) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
-$('#pushBtn').addEventListener('click', async () => {
+async function togglePush() {
   const sub = await swReg.pushManager.getSubscription();
   if (sub) {
     await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
     await sub.unsubscribe();
   } else {
     const perm = await Notification.requestPermission();
-    if (perm !== 'granted') { $('#pushInfo').textContent = 'Autorisation refusée. Tu peux la changer dans Réglages iPhone → Notifications → Wishy.'; return; }
+    if (perm !== 'granted') return { canToggle: true, subscribed: false, info: 'Autorisation refusée. Tu peux la changer dans Réglages iPhone, Notifications, Wishy.' };
     const s = await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(CONFIG.VAPID_PUBLIC_KEY) });
     const j = s.toJSON();
     const { error } = await supabase.from('push_subscriptions').upsert({ endpoint: j.endpoint, keys: j.keys }, { onConflict: 'endpoint' });
-    if (error) { $('#pushInfo').textContent = `Erreur : ${error.message}`; return; }
+    if (error) return { canToggle: true, subscribed: false, info: `Erreur : ${error.message}` };
   }
-  pushState();
-});
-pushState();
-
-// Clé du raccourci
+  return pushState();
+}
 async function loadToken() {
   let { data } = await supabase.from('add_tokens').select('token').maybeSingle();
   if (!data) {
@@ -146,19 +102,26 @@ async function loadToken() {
     const r = await supabase.from('add_tokens').insert({ token }).select('token').single();
     data = r.data;
   }
-  $('#addToken').textContent = data?.token || 'indisponible';
+  return data?.token || null;
 }
-loadToken();
-$('#copyToken').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText($('#addToken').textContent); $('#copyToken').textContent = 'Copiée ✓'; setTimeout(() => ($('#copyToken').textContent = 'Copier'), 1800); } catch {}
-});
-$('#shortcutHelp').addEventListener('click', (e) => { e.preventDefault(); api.open('https://github.com/jerem57990/Wishy/blob/main/docs/raccourci-ios.md'); });
-
-// Ouverture d'un article depuis une notification (#item=…)
-function openFromHash() {
-  const m = location.hash.match(/item=([\w-]+)/);
-  if (m && window.__wishy) { window.__wishy.switchView('wishlist'); window.__wishy.openDrawer(m[1]); history.replaceState(null, '', location.pathname); }
-}
-window.addEventListener('hashchange', openFromHash);
-setTimeout(openFromHash, 600);
+window.wishyWeb = {
+  email: session.user.email,
+  syncStatus,
+  logout: async () => { await supabase.auth.signOut(); resetLocal(); localStorage.removeItem('wishy-user'); location.reload(); },
+  pushState,
+  togglePush,
+  loadToken,
+};
 window.__wishySync = syncNow;
+
+// Lien reçu (ex. ?add=https://…) : l'interface l'ajoute dès son ouverture
+const params = new URLSearchParams(location.search);
+const toAdd = params.get('add') || params.get('url') || params.get('text');
+if (toAdd) {
+  window.wishyPendingAdd = toAdd;
+  history.replaceState(null, '', location.pathname + location.hash);
+}
+
+window.api = api;
+await import('__WISHY_ENTRY__');
+startSync();

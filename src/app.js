@@ -1885,6 +1885,12 @@ $('#sHours').addEventListener('change', (e) => setS({ checkHours: +e.target.valu
 $('#sBudget').addEventListener('change', (e) => setS({ monthlyBudget: +e.target.value }));
 $('#sToken').addEventListener('change', (e) => setS({ hfToken: e.target.value.trim() }));
 $('#pinBtn').addEventListener('click', () => setS({ alwaysOnTop: !db.settings.alwaysOnTop }));
+// Retour à la nouvelle interface (Electron : relance de Wishy ; web app : page principale)
+$('#newUiBtn')?.addEventListener('click', async () => {
+  if (api.platform === 'web') { localStorage.setItem('wishy-ui', 'new'); location.href = '../'; return; }
+  toast('Wishy redémarre avec la nouvelle interface…');
+  await api.setSettings({ legacyUI: false });
+});
 $('#exportBtn').addEventListener('click', () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }));

@@ -1,6 +1,10 @@
-const { app, BrowserWindow, ipcMain, Tray, Menu, Notification, globalShortcut, clipboard, shell, nativeImage, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, Notification, globalShortcut, clipboard, shell, nativeImage, screen, nativeTheme } = require('electron');
 const path = require('path');
 const fs = require('fs');
+// Nouvelle interface (React) si elle a été construite (npm run ui:build), sinon l'ancienne
+const HAS_NEW_UI = fs.existsSync(path.join(__dirname, 'app-ui', 'index.html'));
+// réglage « ancienne interface » : on peut revenir à l'interface d'avant à tout moment
+const useNewUI = () => HAS_NEW_UI && !db?.settings?.legacyUI;
 const { fetchProduct, keepFx, guardPrice } = require('./scraper');
 const { tryOn, download } = require('./tryon');
 const { autoUpdater } = require('electron-updater');
@@ -60,17 +64,19 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 
 // ---------- Fenêtre widget ----------
 function createWindow() {
+  const NEW_UI = useNewUI();
   const { workArea } = screen.getPrimaryDisplay();
   const W = 1180, H = 780;
   win = new BrowserWindow({
     width: W, height: H, minWidth: 420, minHeight: 600,
     x: workArea.x + workArea.width - W - 24, y: workArea.y + Math.max(16, (workArea.height - H) / 2),
-    frame: false, transparent: true, backgroundColor: '#00000000', resizable: true,
+    // nouvelle interface : fenêtre opaque (coins arrondis par Windows 11), couleur de fond selon le thème
+    frame: false, transparent: !NEW_UI, backgroundColor: NEW_UI ? (nativeTheme.shouldUseDarkColors ? '#0f0f0f' : '#ffffff') : '#00000000', resizable: true,
     alwaysOnTop: db.settings.alwaysOnTop, show: false, title: 'Wishy',
     icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
-  win.loadFile(path.join(__dirname, 'src', 'index.html'));
+  win.loadFile(NEW_UI ? path.join(__dirname, 'app-ui', 'index.html') : path.join(__dirname, 'src', 'index.html'));
   win.once('ready-to-show', () => win.show());
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
@@ -348,6 +354,8 @@ function registerIpc() {
     if ('autostart' in patch) app.setLoginItemSettings({ openAtLogin: !!patch.autostart, args: ['--hidden'] });
     if ('checkHours' in patch) scheduleChecks();
     save({ settings: 'monthlyBudget' in patch || 'hfToken' in patch });
+    // changement d'interface : la fenêtre n'a pas le même style, on relance Wishy
+    if ('legacyUI' in patch) setTimeout(() => { quitting = true; app.relaunch(); app.exit(0); }, 400);
     return db.settings;
   });
   ipcMain.handle('data:import', (_, data) => { if (data && Array.isArray(data.items)) { db = { ...DEFAULT, ...data }; save(); } return db; });

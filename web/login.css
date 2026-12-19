@@ -1,0 +1,14 @@
+/* Écran de connexion de la web app iPhone (style « vitrine ») */
+.wl-login { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px; background: var(--w-soft, #f4f4f1); font-family: 'Hanken Grotesk Variable', system-ui, sans-serif; color: var(--w-ink, #121212); }
+.wl-card { width: min(400px, 100%); display: flex; flex-direction: column; gap: 12px; background: var(--w-page, #fff); padding: 32px 24px 24px; }
+.wl-logo { width: 48px; height: 48px; border-radius: 12px; background: #ffd21f; color: #121212; display: grid; place-items: center; }
+.wl-logo svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.wl-card h1 { margin: 8px 0 0; font-size: 40px; font-weight: 700; letter-spacing: -.045em; }
+.wl-sub { margin: 0 0 8px; color: var(--w-ink-2, #616161); font-size: 16px; }
+.wl-card label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--w-ink-2, #616161); }
+.wl-card input { height: 48px; border: 1px solid var(--w-line-strong, #cfcfcb); border-radius: 0; background: var(--w-page, #fff); color: var(--w-ink, #121212); padding: 0 14px; font: 16px inherit; outline: 0; }
+.wl-card input:focus { border-color: var(--w-ink, #121212); box-shadow: inset 0 0 0 1px var(--w-ink, #121212); }
+.wl-msg { min-height: 1.3em; margin: 0; font-size: 14px; }
+.wl-btn { height: 52px; border: 0; background: var(--w-cta, #121212); color: var(--w-cta-ink, #fff); font: 600 16px inherit; cursor: pointer; }
+.wl-btn.wl-ghost { background: transparent; color: var(--w-ink, #121212); border: 1px solid var(--w-ink, #121212); }
+.wl-btn:focus-visible, .wl-card input:focus-visible { outline: 2px solid var(--w-ink, #121212); outline-offset: 3px; }
