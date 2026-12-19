@@ -1347,7 +1347,7 @@ $('#giftDlg').addEventListener('close', async () => {
   await saveXmas((P) => ({ ...P, people: P.people.map((p) => {
     if (p.id !== c.pid) return p;
     if (r === 'delete') return { ...p, gifts: p.gifts.filter((g) => g.id !== c.gid) };
-    return { ...p, gifts: c.gid ? p.gifts.map((g) => (g.id === c.gid ? gift : g)) : [...p.gifts, gift] };
+    return { ...p, gifts: c.gid ? p.gifts.map((g) => (g.id === c.gid ? { ...g, ...gift } : g)) : [...p.gifts, gift] };
   }) }));
   toast(r === 'delete' ? 'Cadeau supprimé' : c.gid ? 'Cadeau modifié' : 'Cadeau ajouté');
 });

@@ -1,7 +1,7 @@
 {
   "name": "wishy",
   "productName": "Wishy",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Widget wishlist avec suivi des prix et dashboard des dépenses",
   "main": "main.js",
   "author": "Jérémy",
