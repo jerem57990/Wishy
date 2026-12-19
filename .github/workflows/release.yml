@@ -30,6 +30,9 @@ jobs:
 
       - run: npm ci
 
+      - name: Construire l'interface (React)
+        run: npm run ui:build
+
       - name: Compiler et publier la Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

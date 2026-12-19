@@ -1,5 +1,6 @@
 // En-tête collant, bandeau défilant et barre d'onglets du téléphone
-import { Heart, Tag, Gift, ChartColumn, Ellipsis, Search, Plus, ShoppingBag, X } from 'lucide-react';
+import { Heart, Tag, Gift, ChartColumn, Ellipsis, Search, Plus, ShoppingBag, X, Minus, Square, Pin } from 'lucide-react';
+import api from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -34,10 +35,23 @@ export function Marquee({ messages }) {
   );
 }
 
-export function Header({ view, onView, promoCount, searchOpen, onSearch, onAdd }) {
+// Boutons de la fenêtre (appli PC sans cadre Windows)
+function WindowControls({ pinned, onPin }) {
+  const b = 'grid size-11 cursor-pointer place-items-center text-ink-2 transition-colors hover:bg-soft hover:text-ink [-webkit-app-region:no-drag]';
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-page/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-2 pl-4 pr-2 md:h-[76px] md:gap-8 md:px-12">
+    <div className="ml-1 flex items-center border-l border-line pl-1">
+      <button className={cn(b, pinned && 'text-ink')} aria-pressed={!!pinned} aria-label="Garder au premier plan" title="Garder au premier plan" onClick={onPin}><Pin className="size-4" fill={pinned ? 'currentColor' : 'none'} /></button>
+      <button className={b} aria-label="Réduire" onClick={() => api.minimize()}><Minus className="size-4" /></button>
+      <button className={b} aria-label="Agrandir" onClick={() => api.maximize()}><Square className="size-3.5" /></button>
+      <button className={cn(b, 'hover:bg-danger hover:text-white')} aria-label="Masquer dans la barre des tâches" onClick={() => api.hide()}><X className="size-4" /></button>
+    </div>
+  );
+}
+
+export function Header({ view, onView, promoCount, searchOpen, onSearch, onAdd, desktop, pinned, onPin }) {
+  return (
+    <header className={cn('sticky top-0 z-30 border-b border-line bg-page/95 backdrop-blur-sm', desktop && '[-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]')}>
+      <div className={cn('mx-auto flex h-16 max-w-[1400px] items-center gap-2 pl-4 pr-2 md:h-[76px] md:gap-8 md:px-12', desktop && 'md:pr-2')}>
         <button onClick={() => onView('wishlist')} className="cursor-pointer" aria-label="Wishy, accueil"><Logo /></button>
         <nav aria-label="Navigation principale" className="hidden flex-1 justify-center gap-7 md:flex">
           {VIEWS.filter((v) => !v.mobileOnly).map((v) => (
@@ -55,6 +69,7 @@ export function Header({ view, onView, promoCount, searchOpen, onSearch, onAdd }
           </Button>
           <Button size="icon" className="md:hidden" aria-label="Ajouter un article" onClick={onAdd}><Plus /></Button>
           <Button className="hidden md:inline-flex" size="sm" onClick={onAdd}><Plus />Ajouter un article</Button>
+          {desktop && <WindowControls pinned={pinned} onPin={onPin} />}
         </div>
       </div>
     </header>

@@ -1,9 +1,11 @@
 // Carte article façon boutique : grande photo, prix lisible, baisse en jaune, objectif de prix cible
 import { motion } from 'motion/react';
+import { Check } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { atTarget, bestPrice, dropOf, eur } from '@/lib/wishy';
 import { catOf } from '@/lib/categories';
 
-export function ProductCard({ it, onOpen, index = 0 }) {
+export function ProductCard({ it, onOpen, index = 0, selecting = false, selected = false, draggable = false }) {
   const best = bestPrice(it);
   const d = dropOf(it);
   const hit = atTarget(it);
@@ -19,10 +21,14 @@ export function ProductCard({ it, onOpen, index = 0 }) {
       exit={{ opacity: 0, scale: 0.96 }}
       transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1], delay: Math.min(index, 8) * 0.03 }}
       onClick={() => onOpen(it.id)}
-      className="group flex cursor-pointer flex-col gap-3 text-left"
+      data-id={it.id}
+      role={selecting ? 'checkbox' : undefined}
+      aria-checked={selecting ? selected : undefined}
+      className={cn('group flex cursor-pointer flex-col gap-3 text-left', draggable && 'select-none [-webkit-touch-callout:none] [&_img]:pointer-events-none')}
       aria-label={`${it.title}, ${best ? eur(best.price) : 'prix à saisir'}${d ? `, en baisse de ${d.pct} %` : ''}`}
     >
-      <div className="relative aspect-[4/5] w-full overflow-hidden bg-photo">
+      <div className={cn('relative aspect-[4/5] w-full overflow-hidden bg-photo transition-shadow duration-150', selected && 'shadow-[inset_0_0_0_3px_var(--w-ink)]')}>
+        {selecting && <span aria-hidden="true" className={cn('absolute right-3 top-3 z-10 grid size-7 place-items-center border-2 transition-colors', selected ? 'border-ink bg-cta text-cta-ink' : 'border-line-strong bg-page')}>{selected && <Check className="size-4" strokeWidth={3} />}</span>}
         {it.image ? (
           <img src={it.image} alt="" loading="lazy" draggable="false"
             className="photo-blend absolute inset-0 size-full object-contain p-[9%] transition-transform duration-500 ease-out-soft group-hover:scale-[1.06]" />
@@ -34,7 +40,7 @@ export function ProductCard({ it, onOpen, index = 0 }) {
           {hit && <span className="bg-cta px-2 py-1 text-[13px] font-semibold leading-none text-cta-ink">Prix cible atteint</span>}
           {it.status === 'bought' && <span className="border border-ink bg-page px-2 py-1 text-[13px] font-semibold leading-none">Acheté</span>}
         </div>
-        <div className="absolute inset-x-0 bottom-0 hidden h-12 translate-y-full items-center justify-center bg-cta text-[15px] font-semibold text-cta-ink transition-transform duration-200 group-hover:translate-y-0 group-focus-visible:translate-y-0 md:flex">
+        <div className={cn('absolute inset-x-0 bottom-0 hidden h-12 translate-y-full items-center justify-center bg-cta text-[15px] font-semibold text-cta-ink transition-transform duration-200 group-hover:translate-y-0 group-focus-visible:translate-y-0 md:flex', selecting && 'md:hidden')}>
           Aperçu rapide
         </div>
       </div>

@@ -54,6 +54,7 @@
       "cloud-config.json",
       "sync-core.mjs",
       "src/**/*",
+      "app-ui/**/*",
       "assets/**/*",
       "package.json"
     ],

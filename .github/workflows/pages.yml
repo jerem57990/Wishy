@@ -4,7 +4,7 @@ name: Web app iPhone
 on:
   push:
     branches: [main]
-    paths: ['src/**', 'web/**', 'sync-core.mjs', 'scripts/build-pwa.mjs', 'package.json', '.github/workflows/pages.yml']
+    paths: ['src/**', 'ui/**', 'web/**', 'sync-core.mjs', 'scripts/build-pwa.mjs', 'package.json', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:

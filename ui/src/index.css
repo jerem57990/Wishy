@@ -93,3 +93,4 @@ body {
 @media (min-width: 768px) { [data-ring] { --rz: 150px; } }
 @keyframes acc-down { from { height: 0; } to { height: var(--radix-accordion-content-height); } }
 @keyframes acc-up { from { height: var(--radix-accordion-content-height); } to { height: 0; } }
+html { scrollbar-width: thin; scrollbar-color: var(--w-line-strong) transparent; }

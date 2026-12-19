@@ -1,6 +1,8 @@
-const { app, BrowserWindow, ipcMain, Tray, Menu, Notification, globalShortcut, clipboard, shell, nativeImage, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, Notification, globalShortcut, clipboard, shell, nativeImage, screen, nativeTheme } = require('electron');
 const path = require('path');
 const fs = require('fs');
+// Nouvelle interface (React) si elle a été construite (npm run ui:build), sinon l'ancienne
+const NEW_UI = fs.existsSync(path.join(__dirname, 'app-ui', 'index.html'));
 const { fetchProduct, keepFx, guardPrice } = require('./scraper');
 const { tryOn, download } = require('./tryon');
 const { autoUpdater } = require('electron-updater');
@@ -65,12 +67,13 @@ function createWindow() {
   win = new BrowserWindow({
     width: W, height: H, minWidth: 420, minHeight: 600,
     x: workArea.x + workArea.width - W - 24, y: workArea.y + Math.max(16, (workArea.height - H) / 2),
-    frame: false, transparent: true, backgroundColor: '#00000000', resizable: true,
+    // nouvelle interface : fenêtre opaque (coins arrondis par Windows 11), couleur de fond selon le thème
+    frame: false, transparent: !NEW_UI, backgroundColor: NEW_UI ? (nativeTheme.shouldUseDarkColors ? '#0f0f0f' : '#ffffff') : '#00000000', resizable: true,
     alwaysOnTop: db.settings.alwaysOnTop, show: false, title: 'Wishy',
     icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
-  win.loadFile(path.join(__dirname, 'src', 'index.html'));
+  win.loadFile(NEW_UI ? path.join(__dirname, 'app-ui', 'index.html') : path.join(__dirname, 'src', 'index.html'));
   win.once('ready-to-show', () => win.show());
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });

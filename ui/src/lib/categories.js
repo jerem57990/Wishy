@@ -13,3 +13,12 @@ export const CATS = {
   autre: { label: 'Autre', Icon: Sparkles },
 };
 export const catOf = (it) => CATS[it.category] || CATS.autre;
+
+// Catégories avec emoji et couleur, pour l'export Word (src/export-docx.js) qui les attend ainsi
+export const LEGACY_CATS = {
+  vetements: { label: 'Vêtements', emoji: '👕', color: '#ff4f81' }, jeux: { label: 'Jeux vidéo', emoji: '🎮', color: '#4f7cff' },
+  tech: { label: 'Tech', emoji: '💻', color: '#17171c' }, maison: { label: 'Maison', emoji: '🛋️', color: '#0fae7b' },
+  livres: { label: 'Livres', emoji: '📚', color: '#a35cff' }, sport: { label: 'Sport', emoji: '⚽', color: '#ff8a3d' },
+  parfums: { label: 'Parfums', emoji: '🌸', color: '#e05aa8' }, cadeaux: { label: 'Cartes cadeaux', emoji: '🎁', color: '#ff6b4a' },
+  autre: { label: 'Autre', emoji: '✨', color: '#f5b800' },
+};
