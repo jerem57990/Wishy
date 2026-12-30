@@ -158,7 +158,7 @@ async function addItem(url, extra = {}) {
 }
 
 async function addFromClipboard() {
-  const text = clipboard.readText().trim();
+  const text = (await clipboard.readText()).trim(); // promesse depuis Electron 44
   const r = await addItem(text);
   if (Notification.isSupported()) {
     new Notification({

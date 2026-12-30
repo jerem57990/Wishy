@@ -124,4 +124,4 @@ npm start          # lancer en mode développement
 npm run dist       # reconstruire les .exe Windows
 ```
 
-Electron 33, Three.js r170 (embarqué dans `src/vendor`), polices Bricolage Grotesque et DM Sans (embarquées). Ouvrir `src/index.html` via un petit serveur local affiche une démo avec des données fictives.
+Electron 45, Three.js r170 (embarqué dans `src/vendor`), polices Bricolage Grotesque et DM Sans (embarquées). Ouvrir `src/index.html` via un petit serveur local affiche une démo avec des données fictives.
