@@ -12,6 +12,7 @@ import { ProductCard, CardSkeleton } from '@/components/ProductCard';
 import { Showcase3D } from '@/components/Showcase3D';
 import { AdventCalendar, ListHeader, ManualDialog, SelectionBar, adventYear, listOps, newId } from '@/components/ListTools';
 import api from '@/lib/api';
+import { photoToDataUrl, updateItem } from '@/lib/item';
 import { CATS } from '@/lib/categories';
 import { SORTS, ago, bestPrice, dropOf, eur, eur0, listItems, sectionIdOf, sectionsOf, totalSaved, userLists, wishItems } from '@/lib/wishy';
 import { cn } from '@/lib/utils';
@@ -22,6 +23,7 @@ export const AddForm = forwardRef(function AddForm({ onAdded, onPending }, ref) 
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const photoRef = useRef(null), addedId = useRef(null);
   const submit = async (e, forced) => {
     e?.preventDefault();
     const u = (forced ?? url).trim();
@@ -31,7 +33,8 @@ export const AddForm = forwardRef(function AddForm({ onAdded, onPending }, ref) 
     setBusy(false); onPending(-1);
     if (!r.ok) { setUrl(u); setError(r.error || "Impossible de lire cette page. Vérifie le lien ou crée l'article à la main."); return; }
     setUrl('');
-    toast('Ajouté. Wishy suit son prix pour toi.');
+    addedId.current = r.item?.id;
+    toast('Ajouté. Wishy suit son prix pour toi.', r.item?.id ? { duration: 7000, action: { label: 'Mettre ma photo', onClick: () => photoRef.current?.click() } } : undefined);
     onAdded(r.item?.id);
   };
   // lien reçu depuis le bouton Partager de l'iPhone (?add=…) ou le raccourci clavier du PC
@@ -55,6 +58,13 @@ export const AddForm = forwardRef(function AddForm({ onAdded, onPending }, ref) 
         <Button type="submit" size="lg" disabled={busy} className="min-w-[132px]">{busy ? 'Lecture…' : 'Suivre le prix'}</Button>
       </div>
       {error && <p id="add-err" role="alert" className="m-0 text-sm text-danger">{error}</p>}
+      <input ref={photoRef} type="file" accept="image/*" tabIndex={-1} aria-hidden="true" className="sr-only" onChange={async (e) => {
+        const it = addedId.current, img = await photoToDataUrl(e.target.files[0]); e.target.value = '';
+        if (!it || !img) return;
+        const cur = (await api.getDb?.())?.items?.find((x) => x.id === it);
+        await updateItem(it, { image: img, imageEdited: true, ...(cur?.image && !String(cur.image).startsWith('data:') ? { imageOrig: cur.image } : {}) });
+        onAdded(it); toast('Photo mise à jour');
+      }} />
     </form>
   );
 });

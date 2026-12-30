@@ -33,6 +33,7 @@ function card(it) {
       <p class="sh-price">${eur(price)}${pct ? ` <s>${eur(ref)}</s> <span class="pill drop">−${pct} %</span>` : ''}</p>
       ${facts.length ? `<p class="sh-facts">${facts.join(', ')}</p>` : ''}
       ${it.notes ? `<p class="sh-note">${esc(it.notes)}</p>` : ''}
+      ${it.shots?.length ? `<div class="sh-shots" aria-label="Captures jointes">${it.shots.map((src, k) => `<button type="button" data-shots="${items.indexOf(it)}" data-k="${k}" aria-label="Voir la capture ${k + 1} sur ${it.shots.length}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
       ${safeUrl(where.url) !== '#' ? `<a class="btn-sun sh-go" href="${esc(safeUrl(where.url))}" target="_blank" rel="noopener noreferrer">Voir chez ${esc(where.store || 'la boutique')}</a>` : ''}
     </div>
   </li>`;
@@ -101,6 +102,24 @@ function renderAdvent(data) {
     } else if (d.item) showDoor(n, d.items || [d.item]);
   });
 }
+// captures jointes à un article : affichage en grand, précédente / suivante
+function showShots(shots, k) {
+  let dlg = $('#shotDlg');
+  if (!dlg) {
+    dlg = document.createElement('dialog'); dlg.id = 'shotDlg'; dlg.className = 'shot-dlg'; document.body.append(dlg);
+    dlg.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) return dlg.go(+b.dataset.go); if (e.target === dlg || e.target.closest('[data-x]')) dlg.close(); });
+    dlg.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') dlg.go(1); if (e.key === 'ArrowLeft') dlg.go(-1); });
+  }
+  let i = k;
+  const draw = () => {
+    dlg.innerHTML = `<img src="${esc(shots[i])}" alt="Capture ${i + 1} sur ${shots.length}"><button class="sd-x" data-x aria-label="Fermer">✕</button>${shots.length > 1 ? `<button class="sd-nav prev" data-go="-1" aria-label="Capture précédente">‹</button><button class="sd-nav next" data-go="1" aria-label="Capture suivante">›</button><span class="sd-n">${i + 1} / ${shots.length}</span>` : ''}`;
+  };
+  dlg.go = (d) => { i = (i + d + shots.length) % shots.length; draw(); };
+  draw();
+  dlg.showModal();
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-shots]'); if (b) showShots(items[+b.dataset.shots].shots, +b.dataset.k); });
+
 function showDoor(n, its) {
   let dlg = $('#doorDlg');
   if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'doorDlg'; dlg.className = 'door-dlg'; document.body.append(dlg); dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-x]')) dlg.close(); }); }

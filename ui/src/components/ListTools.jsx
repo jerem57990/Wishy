@@ -11,7 +11,8 @@ import { Field, Select, Textarea } from '@/components/ui/field';
 import { Dialog } from '@/components/ui/dialog';
 import api from '@/lib/api';
 import { CATS, LEGACY_CATS, catOf } from '@/lib/categories';
-import { PIECES, photoToDataUrl, pieceOf } from '@/lib/item';
+import { PIECES, photoToDataUrl, pieceOf, updateItem } from '@/lib/item';
+import { ShotsEditor } from '@/components/product/Shots';
 import { bestPrice, dropOf, eur, eur0, listItems, sectionIdOf, sectionsOf, userLists } from '@/lib/wishy';
 import { cn } from '@/lib/utils';
 
@@ -130,6 +131,7 @@ export function ListHeader({ db, reload, L, items, section, setSection, onManual
 export function ManualDialog({ ctx, db, reload, onClose, onCreated }) {
   const [f, setF] = useState({ title: '', price: '', category: 'cadeaux', store: '', url: '', notes: '' });
   const [photo, setPhoto] = useState(null);
+  const [shots, setShots] = useState([]);
   const [busy, setBusy] = useState(false);
   if (!ctx) return null;
   const L = ctx.listId ? (db.lists || []).find((l) => l.id === ctx.listId) : null;
@@ -142,6 +144,7 @@ export function ManualDialog({ ctx, db, reload, onClose, onCreated }) {
     setBusy(false);
     if (!r.ok) return toast.error(r.error || 'Création impossible');
     const id = r.item.id;
+    if (shots.length) await updateItem(id, { shots });
     if (L && ctx.day) await ops.editAdventDay(L.id, ctx.day, (ids) => [...ids, id]);
     else if (L) { await api.setLists((db.lists || []).map((l) => (l.id === L.id ? { ...l, itemIds: [...new Set([...l.itemIds, id])], sectionOf: ctx.section ? { ...(l.sectionOf || {}), [id]: ctx.section } : l.sectionOf } : l))); }
     await reload();
@@ -160,12 +163,21 @@ export function ManualDialog({ ctx, db, reload, onClose, onCreated }) {
         <Field label="Boutique / enseigne (facultatif)"><Input maxLength={60} value={f.store} onChange={(e) => setF({ ...f, store: e.target.value })} placeholder="Fnac" /></Field>
         <Field label="Lien (facultatif)"><Input type="url" inputMode="url" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://…" /></Field>
         <Field label="Note (facultatif)"><Textarea className="min-h-16" maxLength={200} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="Montant libre, à offrir pour Noël…" /></Field>
-        <div className="flex items-center gap-3">
-          <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong px-4 text-[15px] font-medium hover:border-ink focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
-            <Camera className="size-[18px]" strokeWidth={1.6} />{photo ? 'Changer la photo' : 'Ajouter une photo'}
-            <input type="file" accept="image/*" className="sr-only" onChange={async (e) => setPhoto(await photoToDataUrl(e.target.files[0]))} />
-          </label>
-          {photo && <img src={photo} alt="Aperçu de la photo" className="size-14 object-cover" />}
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] font-semibold">Photo de l'article</span>
+          <div className="flex items-center gap-3">
+            <label className="relative grid size-24 shrink-0 cursor-pointer place-items-center border border-dashed border-line-strong bg-soft text-ink-2 hover:border-ink hover:text-ink focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
+              {photo ? <img src={photo} alt="Aperçu de la photo" className="absolute inset-0 size-full object-cover" /> : <Camera className="size-6" strokeWidth={1.4} />}
+              <span className="sr-only">{photo ? 'Changer la photo' : 'Ajouter une photo'}</span>
+              <input type="file" accept="image/*" className="sr-only" onChange={async (e) => { setPhoto(await photoToDataUrl(e.target.files[0])); e.target.value = ''; }} />
+            </label>
+            <p className="m-0 text-[13px] text-ink-2">{photo ? <>Touche la photo pour la changer. <button type="button" className="cursor-pointer font-semibold text-ink underline underline-offset-4" onClick={() => setPhoto(null)}>Retirer</button></> : 'Touche le cadre pour choisir une photo dans ta galerie.'}</p>
+          </div>
+        </div>
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] font-semibold">Captures pour les acheteurs (facultatif)</span>
+          <span className="-mt-1 text-[13px] text-ink-2">Visibles sur tes listes partagées : la bonne taille, la couleur ou le modèle exact.</span>
+          <ShotsEditor shots={shots} size="sm" onAdd={(add) => setShots((s) => [...s, ...add])} onRemove={(id) => setShots((s) => s.filter((x) => x.id !== id))} />
         </div>
         <div className="mt-2 flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Annuler</Button><Button type="submit" disabled={busy || !f.title.trim()}>{busy ? 'Création…' : 'Créer'}</Button></div>
       </form>

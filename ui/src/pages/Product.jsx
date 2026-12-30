@@ -14,6 +14,7 @@ import { BuyForm, Celebration } from '@/components/product/Purchase';
 import { ColorsSection, JerseySection, ScentSection } from '@/components/product/Rich';
 import api from '@/lib/api';
 import { CATS, catOf } from '@/lib/categories';
+import { Shots } from '@/components/product/Shots';
 import { PIECES, SHOPS, cleanQuery, isClothing, photoToDataUrl, pieceOf, updateItem } from '@/lib/item';
 import { ago, atTarget, bestPrice, dropOf, eur, sectionIdOf, sectionsOf, userLists } from '@/lib/wishy';
 import { isJersey } from '@legacy/jersey.js';
@@ -116,6 +117,7 @@ function Gallery({ it, reload }) {
         </label>
         {it.imageOrig && <Button variant="ghost" size="sm" onClick={async () => { await updateItem(it.id, { image: it.imageOrig, imageOrig: null, imageEdited: false }); reload(); toast("Photo d'origine remise"); }}><RotateCcw />Photo d'origine</Button>}
       </div>
+      <div className="mt-3 border-t border-line pt-5"><Shots it={it} reload={reload} /></div>
     </div>
   );
 }

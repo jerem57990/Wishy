@@ -108,3 +108,17 @@ body.gifting .sh { opacity: 0; transform: translateY(20px); }
 .dd-basket { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .dd-basket h2 { font-size: 15px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* captures jointes par la personne pour aider les acheteurs */
+.sh-shots { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.sh-shots button { width: 52px; aspect-ratio: 3 / 4; padding: 0; border: 1px solid var(--line); background: var(--soft); cursor: zoom-in; overflow: hidden; }
+.sh-shots img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.shot-dlg { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; background: rgba(0, 0, 0, .92); display: none; }
+.shot-dlg[open] { display: grid; place-items: center; }
+.shot-dlg::backdrop { background: transparent; }
+.shot-dlg img { max-width: calc(100vw - 32px); max-height: calc(100dvh - 96px); object-fit: contain; }
+.shot-dlg button { position: absolute; width: 44px; height: 44px; border: 0; background: rgba(255, 255, 255, .12); color: #fff; font-size: 26px; cursor: pointer; }
+.sd-x { top: max(12px, env(safe-area-inset-top)); right: 12px; font-size: 20px !important; }
+.sd-nav { top: 50%; transform: translateY(-50%); }
+.sd-nav.prev { left: 8px; } .sd-nav.next { right: 8px; }
+.sd-n { position: absolute; bottom: max(16px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); color: rgba(255, 255, 255, .8); font-size: 14px; }

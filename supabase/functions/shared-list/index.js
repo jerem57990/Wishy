@@ -35,6 +35,9 @@ Deno.serve(async (req) => {
       // sous-catégorie de la liste (ex. « Maman »)
       const sec = (list.data.sections || []).find((x) => x.id === (list.data.sectionOf || {})[r.id]);
       if (sec) it.section = sec.name;
+      // captures jointes pour les acheteurs (taille, couleur, modèle exact…)
+      const shots = (r.data.shots || []).map((x) => x?.src).filter((src) => typeof src === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(src)).slice(0, 6);
+      if (shots.length) it.shots = shots;
       const seen = Math.max(r.data.price || 0, ...(r.data.history || []).map((h) => h.p || 0));
       if (seen > (it.price || 0)) it.seenHigh = seen;
       return it;

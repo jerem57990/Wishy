@@ -123,7 +123,7 @@ export default function App() {
       </main>
       <BottomNav view={view} onView={go} promoCount={promoCount} />
       {item && <QuickView item={item} onClose={() => setOpenId(null)} onChanged={reload} onDetails={showPage} />}
-      <Toaster position="bottom-center" offset={88} toastOptions={{ unstyled: true, classNames: { toast: 'flex items-center gap-3 bg-cta px-5 py-3.5 text-[15px] text-cta-ink shadow-[0_12px_32px_-8px_rgba(0,0,0,.35)] before:size-2 before:shrink-0 before:rounded-full before:bg-promo', error: 'before:!bg-danger' } }} />
+      <Toaster position="bottom-center" offset={88} toastOptions={{ unstyled: true, classNames: { toast: 'flex items-center gap-3 bg-cta px-5 py-3.5 text-[15px] text-cta-ink shadow-[0_12px_32px_-8px_rgba(0,0,0,.35)] before:size-2 before:shrink-0 before:rounded-full before:bg-promo', error: 'before:!bg-danger', actionButton: 'ml-2 min-h-11 shrink-0 cursor-pointer whitespace-nowrap font-semibold underline underline-offset-4' } }} />
     </>
   );
 }

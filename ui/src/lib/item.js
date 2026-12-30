@@ -90,21 +90,26 @@ export function ensurePalette(it) {
   return pr;
 }
 
+// Captures d'écran pour les acheteurs : plus grandes que la photo pour rester lisibles (1400 px max)
+export const MAX_SHOTS = 6;
+export const shotToDataUrl = (file) => photoToDataUrl(file, 1400, 0.72);
+export const newShotId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
 // Photo réduite (600 px max) pour rester légère dans la synchro
-export function photoToDataUrl(file) {
+export function photoToDataUrl(file, max = 600, quality = 0.85) {
   return new Promise((resolve) => {
     if (!file || !file.type.startsWith('image/')) return resolve(null);
     const r = new FileReader();
     r.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const k = Math.min(1, 600 / Math.max(img.width, img.height));
+        const k = Math.min(1, max / Math.max(img.width, img.height));
         const cv = document.createElement('canvas');
         cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
         const x = cv.getContext('2d');
         x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
         x.drawImage(img, 0, 0, cv.width, cv.height);
-        resolve(cv.toDataURL('image/jpeg', 0.85));
+        resolve(cv.toDataURL('image/jpeg', quality));
       };
       img.onerror = () => resolve(null);
       img.src = r.result;
