@@ -238,7 +238,7 @@ export function Wishlist({ db, reload, query, addRef, onOpen, onOpenPage, listId
     <div className="pb-28 md:pb-16">
       {/* Vitrine */}
       <section className="mx-auto max-w-[1400px] md:px-12 md:pt-6">
-        <div className="flex flex-col items-stretch gap-8 bg-soft px-4 py-8 md:min-h-[460px] md:flex-row md:items-center md:gap-12 md:px-16 md:py-14">
+        <div className="flex flex-col items-stretch gap-8 overflow-x-clip bg-soft px-4 py-8 md:min-h-[460px] md:flex-row md:items-center md:gap-12 md:px-16 md:py-14">
           <div className="flex min-w-0 flex-1 flex-col gap-4">
             <p className="m-0 text-[15px] text-ink-2 tabular">Ta wishlist, {wish.length} envie{wish.length > 1 ? 's' : ''} pour {eur0(Math.round(total * 100) / 100)}</p>
             <h1 className="m-0 max-w-[12ch] text-[38px] font-semibold leading-[1.02] tracking-[-.035em] md:text-[60px]">Tout ce que tu veux, au meilleur prix.</h1>
