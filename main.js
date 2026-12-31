@@ -353,7 +353,7 @@ function registerIpc() {
     if ('alwaysOnTop' in patch) win.setAlwaysOnTop(!!patch.alwaysOnTop);
     if ('autostart' in patch) app.setLoginItemSettings({ openAtLogin: !!patch.autostart, args: ['--hidden'] });
     if ('checkHours' in patch) scheduleChecks();
-    save({ settings: 'monthlyBudget' in patch || 'hfToken' in patch });
+    save({ settings: ['monthlyBudget', 'hfToken', 'body', 'outfits'].some((k) => k in patch) });
     // changement d'interface : la fenêtre n'a pas le même style, on relance Wishy
     if ('legacyUI' in patch) setTimeout(() => { quitting = true; app.relaunch(); app.exit(0); }, 400);
     return db.settings;

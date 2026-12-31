@@ -177,7 +177,19 @@ export async function pull(supabase, store, meta) {
 }
 
 /** Réglages partagés (seulement ceux qui ont un sens sur les deux appareils). */
-const SHARED_SETTINGS = ['monthlyBudget', 'hfToken'];
+// body : mensurations ; outfits : tenues à ma taille (une tenue effacée reste sous la forme { id, deleted, at })
+export const SHARED_SETTINGS = ['monthlyBudget', 'hfToken', 'body', 'outfits'];
+// « over » l'emporte, sauf pour ce qui porte une date (at) : là, c'est le plus récent
+export function mergeSettings(base = {}, over = {}) {
+  const out = { ...base, ...over };
+  if (base.body && over.body && (base.body.at || 0) > (over.body.at || 0)) out.body = base.body;
+  if (base.outfits && over.outfits) {
+    const by = new Map();
+    for (const o of [...over.outfits, ...base.outfits]) if (!by.has(o.id) || (o.at || 0) > (by.get(o.id).at || 0)) by.set(o.id, o);
+    out.outfits = [...by.values()].sort((a, b) => (b.at || 0) - (a.at || 0));
+  }
+  return out;
+}
 
 export async function syncSettings(supabase, store, meta, localChanged) {
   const pickShared = (s) => Object.fromEntries(SHARED_SETTINGS.filter((k) => s && k in s).map((k) => [k, s[k]]));
@@ -185,13 +197,16 @@ export async function syncSettings(supabase, store, meta, localChanged) {
   if (error) throw new Error(`settings : ${error.message}`);
   const remoteAt = ts(data?.updated_at), localAt = ts(meta.settingsAt);
   if (data && remoteAt > localAt && !localChanged) {
-    Object.assign(store.settings, pickShared(data.data));
+    Object.assign(store.settings, mergeSettings(pickShared(store.settings), pickShared(data.data)));
     meta.settingsAt = data.updated_at;
     return 'pulled';
   }
   if (localChanged || !data) {
     const at = new Date().toISOString();
-    const { error: e2 } = await supabase.from('settings').upsert({ data: pickShared(store.settings), updated_at: at }, { onConflict: 'user_id' });
+    // on repart du compte : rien de ce qu'un autre appareil y a mis ne se perd
+    const shared = mergeSettings(data?.data || {}, pickShared(store.settings));
+    Object.assign(store.settings, pickShared(shared));
+    const { error: e2 } = await supabase.from('settings').upsert({ data: shared, updated_at: at }, { onConflict: 'user_id' });
     if (e2) throw new Error(`settings : ${e2.message}`);
     meta.settingsAt = at;
     return 'pushed';

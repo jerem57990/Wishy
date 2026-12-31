@@ -38,7 +38,7 @@ function More({ go }) {
     <section className="mx-auto max-w-[720px] px-4 pb-32 pt-8">
       <h1 className="m-0 mb-6 text-[38px] font-semibold leading-none tracking-[-.035em]">Plus</h1>
       <ul className="m-0 list-none divide-y divide-line border-y border-line p-0">
-        {[['style', Shirt, 'Style', "Cabine d'essayage IA et dressing 3D"], ['reglages', Settings2, 'Réglages', 'Compte, notifications, budget, sauvegarde']].map(([v, I, t, d]) => (
+        {[['style', Shirt, 'Style', "Ma coupe, cabine d'essayage IA et dressing 3D"], ['reglages', Settings2, 'Réglages', 'Compte, notifications, budget, sauvegarde']].map(([v, I, t, d]) => (
           <li key={v}><button onClick={() => go(v)} className="flex min-h-[72px] w-full cursor-pointer items-center gap-4 text-left">
             <I className="size-6" strokeWidth={1.5} /><span className="flex-1"><b className="block text-[17px] font-semibold">{t}</b><span className="text-[15px] text-ink-2">{d}</span></span><ChevronRight className="size-5 text-ink-2" />
           </button></li>
@@ -66,6 +66,7 @@ export default function App() {
   const [openId, setOpenId] = useState(null);
   const [itemId, setItemId] = useState(null);
   const [listId, setListId] = useState(null);
+  const [fitId, setFitId] = useState(null); // vêtement à montrer dans « Ma coupe »
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const addRef = useRef(null);
@@ -113,11 +114,11 @@ export default function App() {
       )}
       <main>
         {view === 'wishlist' && <Wishlist db={db} reload={reload} query={query} addRef={addRef} onOpen={open} onOpenPage={showPage} listId={listId} setListId={setListId} />}
-        {view === 'item' && <Product db={db} id={itemId} reload={reload} onBack={goBack} onOpen={showPage} onGoList={(id) => { setListId(id); go('wishlist'); }} />}
+        {view === 'item' && <Product db={db} id={itemId} reload={reload} onBack={goBack} onOpen={showPage} onGoList={(id) => { setListId(id); go('wishlist'); }} onFit={(id) => { setFitId(id); go('style'); }} />}
         {view === 'promos' && <Promos db={db} onOpen={open} onBack={() => go('wishlist')} />}
         {view === 'noel' && <Noel db={db} reload={reload} />}
         {view === 'depenses' && <Depenses db={db} reload={reload} onSettings={() => go('reglages')} />}
-        {view === 'style' && <Style db={db} reload={reload} />}
+        {view === 'style' && <Style db={db} reload={reload} fitId={fitId} onFitStarted={() => setFitId(null)} />}
         {view === 'reglages' && <Reglages db={db} reload={reload} />}
         {view === 'plus' && <More go={go} />}
       </main>

@@ -39,6 +39,17 @@ Quand tu achètes un article, ouvre sa fiche puis touche **« Marquer comme ache
 - l'histogramme 3D des 12 derniers mois (fais-le tourner, clique sur un mois) ;
 - la répartition par catégorie, et la liste des achats du mois.
 
+## Ma coupe (Style)
+
+Un mannequin 3D à tes mensurations porte les vêtements de ta wishlist, à leurs vraies mesures.
+
+- **Tes mensurations** : taille, tours de poitrine, de taille et de hanches ; le reste est facultatif. Elles suivent ton compte (PC et téléphone) et n'apparaissent dans aucune liste partagée. La sauvegarde exportée depuis les Réglages les contient.
+- **Mesures du vêtement**, taille par taille, à plat et en cm : dans « Ma coupe » ou dans la fiche de l'article (« Mesures et coupe »). Le bouton « Estimer » donne un point de départ, à remplacer par les vraies mesures.
+- Wishy indique la coupe de chaque taille (ajustée, droite, boxy, oversize…), où le vêtement s'arrête, et enregistre tes tenues haut + bas.
+- C'est un aperçu : capuches, cols de chemise et épaisseurs ne sont pas modélisés.
+
+Tout est calculé sur l'appareil. Le mannequin vient de MakeHuman / MPFB2 (CC0, domaine public).
+
 ## Cabine d'essayage (IA)
 
 1. Ajoute une photo de toi : en pied, de face, bras le long du corps, fond simple, bonne lumière.

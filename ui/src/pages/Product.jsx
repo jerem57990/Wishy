@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as DM from '@radix-ui/react-dropdown-menu';
 import * as D from '@radix-ui/react-dialog';
 import { motion } from 'motion/react';
-import { ArrowLeft, Camera, Check, ExternalLink, Pencil, Plus, RefreshCw, RotateCcw, Star, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Camera, Check, ExternalLink, Pencil, PersonStanding, Plus, RefreshCw, RotateCcw, Ruler, Star, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,6 +14,8 @@ import { BuyForm, Celebration } from '@/components/product/Purchase';
 import { ColorsSection, JerseySection, ScentSection } from '@/components/product/Rich';
 import api from '@/lib/api';
 import { CATS, catOf } from '@/lib/categories';
+import { GarmentDialog } from '@/components/fit/GarmentSizes';
+import { canFit, fieldsOf, sizesOf } from '@/lib/fit/sizes';
 import { Shots } from '@/components/product/Shots';
 import { PIECES, SHOPS, cleanQuery, isClothing, photoToDataUrl, pieceOf, updateItem } from '@/lib/item';
 import { ago, atTarget, bestPrice, dropOf, eur, sectionIdOf, sectionsOf, userLists } from '@/lib/wishy';
@@ -203,6 +205,31 @@ function Settings({ it, reload }) {
   );
 }
 
+// Mesures du vêtement par taille, et accès à « Ma coupe »
+function FitSection({ it, reload, onFit }) {
+  const [open, setOpen] = useState(false);
+  const sizes = sizesOf(it), fields = fieldsOf(it).filter((f) => sizes.some((s) => it.fit.sizes[s][f.key] != null));
+  const show = (v) => (v == null ? '' : String(v).replace('.', ','));
+  return (
+    <div className="flex flex-col gap-4">
+      {sizes.length ? (
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-[15px] tabular">
+            <caption className="mb-2 text-left text-[13px] text-ink-2">En cm, vêtement à plat{sizes.some((s) => it.fit.sizes[s].est) ? '. * : estimé' : ''}</caption>
+            <thead><tr className="border-y border-line"><th className="h-11 pr-3 text-left text-[13px] font-normal text-ink-2">Taille</th>{sizes.map((s) => <th key={s} className="h-11 px-3 text-right font-semibold">{s}{it.fit.sizes[s].est ? '*' : ''}</th>)}</tr></thead>
+            <tbody>{fields.map((f) => <tr key={f.key} className="border-b border-line"><th className="h-11 pr-3 text-left font-normal text-ink-2">{f.label}</th>{sizes.map((s) => <td key={s} className="px-3 text-right">{show(it.fit.sizes[s][f.key])}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      ) : <p className="m-0 text-[15px] text-ink-2">Ajoute les mesures du vêtement pour voir comment chaque taille tombe sur toi.</p>}
+      <div className="flex flex-wrap gap-2">
+        {sizes.length > 0 && <Button size="sm" onClick={() => onFit(it.id)}><PersonStanding />Voir sur moi</Button>}
+        <Button size="sm" variant={sizes.length ? 'outline' : 'default'} onClick={() => setOpen(true)}><Ruler />{sizes.length ? 'Modifier les mesures' : 'Ajouter les mesures'}</Button>
+      </div>
+      <GarmentDialog it={it} open={open} onOpenChange={setOpen} onSaved={reload} />
+    </div>
+  );
+}
+
 function ManualDetails({ it, reload }) {
   const set = async (patch) => { await updateItem(it.id, patch); reload(); };
   return (
@@ -273,7 +300,7 @@ function ConfirmDelete({ it, onDeleted }) {
   );
 }
 
-export function Product({ db, id, reload, onBack, onOpen, onGoList }) {
+export function Product({ db, id, reload, onBack, onOpen, onGoList, onFit }) {
   const it = db.items.find((i) => i.id === id);
   const [step, setStep] = useState('view');
   const [result, setResult] = useState(null);
@@ -325,6 +352,7 @@ export function Product({ db, id, reload, onBack, onOpen, onGoList }) {
               : <AccordionItem value="price" title="Évolution du prix"><PriceChart it={it} /></AccordionItem>}
             {jersey && <AccordionItem value="jersey" title="Flocage et patchs"><JerseySection it={it} reload={reload} /></AccordionItem>}
             {perfume && <AccordionItem value="scent" title="Pyramide olfactive"><ScentSection it={it} db={db} reload={reload} /></AccordionItem>}
+            {canFit(it) && <AccordionItem value="fit" title="Mesures et coupe" meta={sizesOf(it).join(', ') || null}><FitSection it={it} reload={reload} onFit={onFit} /></AccordionItem>}
             {clothing && <AccordionItem value="colors" title="Couleurs et combos Pantone"><ColorsSection it={it} db={db} reload={reload} onOpen={onOpen} /></AccordionItem>}
             {!it.manual && <AccordionItem value="alts" title="Le même ailleurs" meta={(it.alternatives || []).length ? `${(it.alternatives || []).length + 1} boutiques` : null}><Alternatives it={it} reload={reload} /></AccordionItem>}
             <AccordionItem value="settings" title="Prix cible, note et priorité"><Settings it={it} reload={reload} /></AccordionItem>

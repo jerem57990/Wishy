@@ -1,10 +1,12 @@
-// Style : cabine d'essayage IA (ta photo + un haut/bas de la wishlist) et dressing 3D (penderie + miroir).
+// Style : ma coupe (mannequin à tes mensurations), cabine d'essayage IA (ta photo + un haut/bas de la wishlist)
+// et dressing 3D (penderie + miroir).
 // Même logique que l'appli actuelle : api.tryOn, api.getPhoto/setPhoto, looks, src/wardrobe.js, src/colors.js.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Camera, Download, Heart, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { FitRoom } from '@/components/fit/FitRoom';
 import api, { isDemo } from '@/lib/api';
 import { harmony, hexToLch, nearestPantone, outfitVerdict, pantoneByName } from '@legacy/colors.js';
 import { PAIRS, PIECES, ensurePalette, isClothing, mainColor, pieceOf } from '@/lib/item';
@@ -163,8 +165,14 @@ function Dressing({ db, outfit, setSlot, onTry }) {
   );
 }
 
-export function Style({ db, reload }) {
-  const [tab, setTab] = useState('cabine');
+const TABS = {
+  coupe: { tab: 'Ma coupe', title: 'Ma coupe', text: 'Tes mensurations, les vraies mesures du vêtement : compare les tailles et vois comment il tombe sur toi.' },
+  cabine: { tab: 'Cabine IA', title: "Cabine d'essayage", text: "Choisis un haut et un bas de ta wishlist : l'IA les enfile sur ta photo. Elle montre le style et la matière, pas la taille." },
+  dressing: { tab: 'Dressing 3D', title: 'Dressing 3D', text: "Ta wishlist sur une penderie. Compose ta tenue dans le miroir, puis essaie-la avec l'IA." },
+};
+
+export function Style({ db, reload, fitId, onFitStarted }) {
+  const [tab, setTab] = useState('coupe');
   const [outfit, setOutfit] = useState(() => {
     const o = {};
     for (const slot of ['top', 'bottom']) { const f = db.items.find((i) => i.status === 'wish' && pieceOf(i) === slot); if (f) o[slot] = f.id; }
@@ -235,17 +243,17 @@ export function Style({ db, reload }) {
     <section className="mx-auto max-w-[1400px] px-4 pb-32 pt-8 md:px-12 md:pb-20 md:pt-12">
       <header className="mb-8 flex flex-col gap-5 border-b border-line pb-8 md:mb-10 md:flex-row md:items-end md:justify-between">
         <div className="flex flex-col gap-3">
-          <h1 className="m-0 text-[38px] font-semibold leading-none tracking-[-.035em] md:text-[56px]">{tab === 'cabine' ? "Cabine d'essayage" : 'Dressing 3D'}</h1>
-          <p className="m-0 max-w-[56ch] text-base text-ink-2 md:text-[17px]">{tab === 'cabine' ? "Choisis un haut et un bas de ta wishlist : l'IA les enfile sur ta photo, avec leur vraie coupe et leur vraie matière." : "Ta wishlist sur une penderie. Compose ta tenue dans le miroir, puis essaie-la avec l'IA."}</p>
+          <h1 className="m-0 text-[38px] font-semibold leading-none tracking-[-.035em] md:text-[56px]">{TABS[tab].title}</h1>
+          <p className="m-0 max-w-[56ch] text-base text-ink-2 md:text-[17px]">{TABS[tab].text}</p>
         </div>
         <div role="tablist" aria-label="Mode" className="flex">
-          {[['cabine', 'Cabine IA'], ['dressing', 'Dressing 3D']].map(([k, l]) => (
-            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn('-ml-px h-11 cursor-pointer border px-5 text-[15px] font-medium first:ml-0', tab === k ? 'z-10 border-ink bg-cta text-cta-ink' : 'border-line-strong bg-page hover:border-ink')}>{l}</button>
+          {Object.entries(TABS).map(([k, { tab: l }]) => (
+            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn('-ml-px h-11 flex-1 cursor-pointer whitespace-nowrap border px-3 text-[15px] md:flex-none md:px-5 font-medium first:ml-0', tab === k ? 'z-10 border-ink bg-cta text-cta-ink' : 'border-line-strong bg-page hover:border-ink')}>{l}</button>
           ))}
         </div>
       </header>
 
-      {tab === 'dressing' ? <Dressing db={db} outfit={outfit} setSlot={setSlot} onTry={tryOn} /> : (
+      {tab === 'coupe' ? <FitRoom db={db} reload={reload} startId={fitId} onStarted={onFitStarted} /> : tab === 'dressing' ? <Dressing db={db} outfit={outfit} setSlot={setSlot} onTry={tryOn} /> : (
         <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-12">
           <Stage photo={photo} lookUrl={look.url} busy={busy} caption={caption} onFile={onFile} />
           <div className="flex flex-col gap-6">
@@ -266,7 +274,7 @@ export function Style({ db, reload }) {
         </div>
       )}
 
-      {(db.looks || []).length > 0 && (
+      {tab !== 'coupe' && (db.looks || []).length > 0 && (
         <div className="mt-14 flex flex-col gap-5">
           <h2 className="m-0 text-2xl font-semibold tracking-[-.02em]">Mes tenues</h2>
           <ul className="m-0 grid list-none grid-cols-2 gap-x-3 gap-y-6 p-0 md:grid-cols-4 lg:grid-cols-5">
