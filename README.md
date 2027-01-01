@@ -90,7 +90,7 @@ Wishy existe aussi en **web app** pour iPhone : **https://jerem57990.github.io/W
 2. Lance Wishy depuis son icône et crée ton compte (ou connecte-toi).
 3. Sur le PC : **Réglages → Synchronisation avec l'iPhone**, connecte-toi avec le même compte. Tes articles, achats et budget sont partagés.
 4. Dans Wishy sur l'iPhone : **Réglages → Notifications de promo → Activer**.
-5. Pour ajouter un article depuis le bouton Partager : [crée le Raccourci « Ajouter à Wishy »](docs/raccourci-ios.md).
+5. Pour ajouter un article depuis le bouton Partager : sur **Android**, installe Wishy depuis Chrome, puis **Partager → Wishy** ; sur **iPhone**, [crée le Raccourci « Ajouter à Wishy »](docs/raccourci-ios.md).
 
 Les prix sont vérifiés dans le cloud toutes les 3 heures (fonction Supabase `check-prices`), même quand ton PC est éteint ; une baisse déclenche une notification sur l'iPhone. Les photos de la cabine d'essayage restent sur chaque appareil.
 

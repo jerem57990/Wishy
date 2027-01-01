@@ -82,15 +82,17 @@ function WebAccount() {
         <Button variant="outline" size="sm" onClick={w.logout}>Se déconnecter</Button>
       </Row>
       {push && (
-        <Row title="Notifications de promo sur l'iPhone" desc={push.info}>
+        <Row title="Notifications sur ce téléphone" desc={push.info}>
           {push.canToggle && <Button variant="outline" size="sm" onClick={async () => setPush(await w.togglePush())}>{push.subscribed ? 'Désactiver' : 'Activer'}</Button>}
         </Row>
       )}
-      <Row col title="Raccourci « Ajouter à Wishy »" desc="Pour ajouter un article depuis le bouton Partager de Safari ou d'une app de shopping, sans ouvrir Wishy. Colle cette clé dans le raccourci :">
+      {/Android/i.test(navigator.userAgent) ? (
+        <Row title="Ajouter depuis le bouton Partager" desc="Dans ton navigateur ou une app de shopping : Partager, puis Wishy. L'article s'ajoute tout seul. Il faut avoir installé Wishy depuis Chrome (menu, puis Installer l'application). S'il n'apparaît pas encore, désinstalle Wishy et réinstalle-le : ta wishlist est gardée dans ton compte." />
+      ) : <Row col title="Raccourci « Ajouter à Wishy »" desc="Pour ajouter un article depuis le bouton Partager de Safari ou d'une app de shopping, sans ouvrir Wishy. Colle cette clé dans le raccourci :">
         <code className="min-w-0 flex-1 truncate bg-soft px-3 py-2.5 text-[13px]">{token}</code>
         <Button variant="outline" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(token); toast('Clé copiée'); } catch { /* refus */ } }}>Copier</Button>
         <Button variant="link" size="sm" onClick={() => api.open('https://github.com/jerem57990/Wishy/blob/main/docs/raccourci-ios.md')}>Comment créer le raccourci</Button>
-      </Row>
+      </Row>}
     </>
   );
 }

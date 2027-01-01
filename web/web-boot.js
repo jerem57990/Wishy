@@ -116,7 +116,9 @@ window.__wishySync = syncNow;
 
 // Lien reçu (ex. ?add=https://…) : l'interface l'ajoute dès son ouverture
 const params = new URLSearchParams(location.search);
-const toAdd = params.get('add') || params.get('url') || params.get('text');
+const shared = ['add', 'url', 'text', 'title'].map((k) => params.get(k) || '');
+// les apps partagent souvent une phrase qui contient le lien ; sans lien, on montre ce qu'on a reçu
+const toAdd = shared.map((t) => t.match(/https?:\/\/[^\s<>"]+/)?.[0]).find(Boolean) || shared.find(Boolean);
 if (toAdd) {
   window.wishyPendingAdd = toAdd;
   history.replaceState(null, '', location.pathname + location.hash);
