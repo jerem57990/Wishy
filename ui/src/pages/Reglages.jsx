@@ -14,7 +14,7 @@ function Switch({ checked, onChange, label }) {
   return (
     <button type="button" role="switch" aria-checked={!!checked} aria-label={label} onClick={() => onChange(!checked)}
       className={cn('relative h-7 w-12 shrink-0 cursor-pointer rounded-full transition-colors duration-200', checked ? 'bg-cta' : 'bg-line-strong')}>
-      <span className={cn('absolute top-1 size-5 rounded-full shadow-sm transition-transform duration-200', checked ? 'translate-x-6 bg-cta-ink' : 'translate-x-1 bg-page')} />
+      <span className={cn('absolute left-0 top-1 size-5 rounded-full shadow-sm transition-transform duration-200', checked ? 'translate-x-6 bg-cta-ink' : 'translate-x-1 bg-page')} />
     </button>
   );
 }

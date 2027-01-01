@@ -24,7 +24,7 @@ export function ProductCard({ it, onOpen, index = 0, selecting = false, selected
       data-id={it.id}
       role={selecting ? 'checkbox' : undefined}
       aria-checked={selecting ? selected : undefined}
-      className={cn('group flex cursor-pointer flex-col gap-3 text-left', draggable && 'select-none [-webkit-touch-callout:none] [&_img]:pointer-events-none')}
+      className={cn('group flex w-full cursor-pointer flex-col gap-3 text-left', draggable && 'select-none [-webkit-touch-callout:none] [&_img]:pointer-events-none')}
       aria-label={`${it.title}, ${best ? eur(best.price) : 'prix à saisir'}${d ? `, en baisse de ${d.pct} %` : ''}`}
     >
       <div className={cn('relative aspect-[4/5] w-full overflow-hidden bg-photo transition-shadow duration-150', selected && 'shadow-[inset_0_0_0_3px_var(--w-ink)]')}>
