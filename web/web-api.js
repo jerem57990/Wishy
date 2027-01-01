@@ -2,6 +2,7 @@
 // mais les données vivent dans le navigateur et se synchronisent avec Supabase.
 import { createClient } from './vendor/supabase.js';
 import { emptyMeta, markChanges, push, pull, syncSettings } from './sync-core.mjs';
+import { readStock, trackStock, watchesStock } from './stock-core.mjs';
 import { tryOnWeb } from './web-tryon.js';
 import CONFIG from './config.js';
 
@@ -152,10 +153,13 @@ async function checkItem(item) {
     item.fetchError = null;
     delete item.needsFetch;
   } else if (!item.price) item.fetchError = info.error || 'Prix non détecté';
+  const altInfos = [];
   for (const alt of item.alternatives || []) {
     const a = await fetchProduct(alt.url);
+    altInfos.push(a);
     if (a.ok && a.price) { alt.price = a.price; alt.lastCheck = now; }
   }
+  trackStock(item, info, altInfos, now);
   item.lastCheck = now;
 }
 
@@ -200,6 +204,7 @@ const api = {
       fetchError: info.ok && info.price ? null : (info.error || 'Prix non détecté — tu peux le saisir à la main'),
       ...(info.ok ? {} : { needsFetch: true }),
     };
+    trackStock(item, info, [], now);
     db.items.unshift(item);
     save({ silent: true });
     return { ok: true, item };
@@ -221,7 +226,9 @@ const api = {
     const it = db.items.find((i) => i.id === id);
     if (!it) return { ok: false };
     const info = await fetchProduct(url);
-    (it.alternatives = it.alternatives || []).push({ url: info.url || url, store: info.store, price: info.price || null, lastCheck: new Date().toISOString() });
+    const alt = { url: info.url || url, store: info.store, price: info.price || null, lastCheck: new Date().toISOString() };
+    if (watchesStock(it)) readStock(alt, it.size, info, alt.lastCheck);
+    (it.alternatives = it.alternatives || []).push(alt);
     save({ silent: true });
     return { ok: true, price: info.price, error: info.price ? null : 'Prix non détecté sur ce site' };
   },

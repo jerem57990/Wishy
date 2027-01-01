@@ -1,8 +1,9 @@
 // Vérification planifiée des prix (appelée par pg_cron toutes les 3 h).
 // Met à jour les prix de tous les utilisateurs et envoie une notification push sur l'iPhone
-// quand un prix baisse ou atteint le prix cible. Complète aussi les articles ajoutés depuis l'iPhone.
+// quand un prix baisse ou atteint le prix cible, ou quand un vêtement revient en stock. Complète aussi les articles ajoutés depuis l'iPhone.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { fetchProduct, keepFx, guardPrice } from '../_shared/scraper.js';
+import { restockMessage, restockPending, takeRestock, trackStock, watchesStock } from '../_shared/stock-core.mjs';
 import { sendPush } from '../_shared/webpush.js';
 import { json } from '../_shared/http.js';
 
@@ -27,9 +28,11 @@ Deno.serve(async () => {
 
   const { data: rows, error } = await sb.from('items').select('id,user_id,data,needs_fetch').eq('deleted', false);
   if (error) return json({ ok: false, error: error.message }, 500);
+  // prix saisi à la main : on ne touche pas au prix, mais le stock des vêtements reste suivi
+  const priceLocked = (d) => !!(d?.manual || d?.priceManual);
   const todo = rows
-    .filter((r) => !r.data?.manual && !r.data?.priceManual && r.data?.url && (r.needs_fetch || r.data?.status === 'wish'))
-    .sort((a, b) => (b.needs_fetch - a.needs_fetch) || String(a.data?.lastCheck || '').localeCompare(String(b.data?.lastCheck || '')))
+    .filter((r) => r.data?.url && (priceLocked(r.data) ? watchesStock(r.data) : r.needs_fetch || r.data.status === 'wish'))
+    .sort((a, b) => (b.needs_fetch - a.needs_fetch) || (restockPending(b.data) - restockPending(a.data)) || String(a.data?.lastCheck || '').localeCompare(String(b.data?.lastCheck || '')))
     .slice(0, MAX_ITEMS);
 
   const subsCache = new Map();
@@ -44,11 +47,35 @@ Deno.serve(async () => {
     }
   }
 
-  let checked = 0, drops = 0;
+  // Réglage « Notifications de retour en stock » (activé par défaut)
+  const restockOn = new Map();
+  async function wantsRestock(userId) {
+    if (!restockOn.has(userId)) restockOn.set(userId, (await sb.from('settings').select('data').eq('user_id', userId).maybeSingle()).data?.data?.notifyRestock !== false);
+    return restockOn.get(userId);
+  }
+  // À appeler quand l'article est à jour : pose l'état du stock et prévient une fois par retour en stock
+  async function stock(row, it, info, altInfos, now) {
+    trackStock(it, info, altInfos, now);
+    const where = takeRestock(it, now);
+    if (!where) return;
+    restocks++;
+    if (await wantsRestock(row.user_id)) await notify(row.user_id, { ...restockMessage(it, where, fmt), url: `${appUrl}#item=${row.id}`, tag: `${row.id}-restock` });
+  }
+
+  let checked = 0, drops = 0, restocks = 0;
   async function work(row) {
     const it = { ...row.data };
     const now = new Date().toISOString();
     const raw = await fetchProduct(it.url);
+    if (priceLocked(it)) {
+      const altInfos = [];
+      for (const alt of it.alternatives || []) altInfos.push(await fetchProduct(alt.url));
+      await stock(row, it, raw, altInfos, now);
+      it.lastCheck = now;
+      await sb.from('items').update({ data: it, updated_at: now }).eq('id', row.id);
+      checked++;
+      return;
+    }
     const seen = raw.price;
     const info = guardPrice(it, keepFx(it, raw));
     // relevé aberrant : on garde une trace pour comprendre d'où il vient
@@ -93,10 +120,13 @@ Deno.serve(async () => {
       it.image = it.image || info.image || null;
       if (!it.price) it.fetchError = info.error || 'Prix non détecté — tu peux le saisir à la main';
     }
+    const altInfos = [];
     for (const alt of it.alternatives || []) {
       const a = await fetchProduct(alt.url);
+      altInfos.push(a);
       if (a.ok && a.price && (!alt.price || (a.price / alt.price <= 3 && a.price / alt.price >= 1 / 3))) { alt.price = a.price; alt.lastCheck = now; }
     }
+    await stock(row, it, raw, altInfos, now);
     it.lastCheck = now;
     delete it.needsFetch;
     await sb.from('items').update({ data: it, needs_fetch: false, updated_at: now }).eq('id', row.id);
@@ -108,5 +138,5 @@ Deno.serve(async () => {
     while (queue.length) { const r = queue.shift(); try { await work(r); } catch (_) {} await sleep(500); }
   }));
   if (run) await sb.from('price_runs').update({ checked, drops }).eq('id', run.id);
-  return json({ ok: true, checked, drops });
+  return json({ ok: true, checked, drops, restocks });
 });

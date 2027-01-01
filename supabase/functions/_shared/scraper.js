@@ -133,10 +133,101 @@ function strikeNearPrice(html, price) {
   return null;
 }
 
+// ---------- Stock ----------
+// Règle : true / false seulement sur une information claire ; dans le doute, null (inconnu).
+const SIZE_NAME = /taille|size|pointure|gr(?:ö|oe)(?:ß|ss)e|talla|taglia/i;
+const SIZE_LIKE = /^(?:(?:\d?x{0,4}[sl]|m|[2-6]xl)(?:\s?[/-]\s?(?:\d?x{0,4}[sl]|m|[2-6]xl))?|small|medium|large|x-?(?:small|large)|tu|t\.?u\.?|taille unique|one size|os|(?:eu|fr|uk|us|it|t|w)?\s?\d{1,2}(?:[.,]5|\s[12]\/3)?(?:\s?[/x-]?\s?l?\s?\d{2})?)$/i;
+const PREORDER = /pr[ée][\s-]?(?:order|commande)/i;
+
+// schema.org/InStock, « in stock », « oos »… → true / false ; précommande et le reste → null
+function availability(v) {
+  const s = String((v && typeof v === 'object' ? v['@id'] || v.name : v) || '').toLowerCase().replace(/[^a-z]/g, '');
+  if (/(?:outofstock|soldout|discontinued|^oos)$/.test(s)) return false;
+  if (/(?:instock|limitedavailability|onlineonly)$/.test(s)) return true;
+  return null;
+}
+
+// Taille d'une variante : champ « size », sinon la partie de son nom qui ressemble à une taille
+function variantSize(node, productName) {
+  const raw = [].concat(node?.size || [])[0];
+  const size = raw && typeof raw === 'object' ? raw.name : raw;
+  if (size) return decode(String(size));
+  let name = decode(String(node?.name || ''));
+  if (productName && name.startsWith(productName)) name = name.slice(productName.length);
+  return name.split(/\s+[-–|/]\s+|,\s+/).map((t) => t.replace(/^[\s\-–|/]+|[\s\-–|/]+$/g, '')).find((t) => SIZE_LIKE.test(t)) || null;
+}
+
+// Regroupe des variantes [{ size, ok }] : au moins une en stock → true, toutes épuisées → false
+function stockOfVariants(list) {
+  const res = { inStock: null, sizes: null, sizesAvailable: null };
+  if (!list.length) return res;
+  if (list.some((v) => v.ok === true)) res.inStock = true;
+  else if (list.every((v) => v.ok === false)) res.inStock = false;
+  // les tailles ne servent que si on les connaît toutes, avec leur stock
+  if (res.inStock != null && list.every((v) => v.size && v.ok != null)) {
+    res.sizes = [...new Set(list.map((v) => v.size))];
+    res.sizesAvailable = [...new Set(list.filter((v) => v.ok).map((v) => v.size))];
+  }
+  return res;
+}
+
+function jsonLdStock(products, url) {
+  // le premier produit de la page qui a des offres ; les suivants sont souvent des suggestions
+  const main = products.find((p) => p.offers || p.hasVariant);
+  if (!main) return stockOfVariants([]);
+  const name = decode(String(main.name || ''));
+  const list = [];
+  const add = (offers, parent) => {
+    for (const o of [].concat(offers || [])) {
+      const inner = o && o.offers ? [].concat(o.offers) : [o];
+      for (const x of inner) {
+        if (!x || typeof x !== 'object' || USED.test(String(x.itemCondition || ''))) continue;
+        const of = x.itemOffered && typeof x.itemOffered === 'object' ? x.itemOffered : null;
+        list.push({
+          ok: availability(x.availability ?? o.availability),
+          size: variantSize(of || {}, name) || variantSize(x, name) || (parent ? variantSize(parent, name) : null),
+          color: String((of || parent || {}).color || ''),
+          url: String(x.url || parent?.url || ''),
+        });
+      }
+    }
+  };
+  for (const p of products) {
+    if (p !== main && decode(String(p.name || '')) !== name) continue;
+    if (p.hasVariant) for (const v of [].concat(p.hasVariant)) add(v?.offers, v);
+    else add(p.offers, p === main && !p.size ? null : p);
+  }
+  // lien vers une couleur précise : on ne regarde que cette couleur
+  const vid = (String(url).match(/[?&]variant=(\d+)/) || [])[1];
+  const chosen = vid && list.find((v) => v.url.includes(`variant=${vid}`));
+  return stockOfVariants(chosen?.color ? list.filter((v) => v.color === chosen.color) : list);
+}
+
+function microdataStock(html) {
+  const found = [...html.matchAll(/<[^>]+itemprop=["']availability["'][^>]*>([^<]{0,60})/gi)]
+    .map((m) => availability((m[0].match(/\b(?:href|content)=["']([^"']+)["']/i) || [])[1] || m[1])).filter((v) => v != null);
+  // réponses contradictoires (produits suggérés, variantes) : on ne sait pas
+  if (found.length) return found.every((v) => v === found[0]) ? found[0] : null;
+  return availability(meta(html, ['product:availability', 'og:availability']));
+}
+
+// Dernier recours : « rupture de stock » écrit près du titre, sans bouton d'achat à côté. Ne renvoie jamais true.
+function textStock(html) {
+  const h1 = html.search(/<h1[\s>]/i);
+  if (h1 < 0) return null;
+  const txt = html.slice(h1).replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|template|noscript|svg|select)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ').replace(/&eacute;/gi, 'é').replace(/&ocirc;/gi, 'ô').replace(/&nbsp;|\s+/g, ' ').slice(0, 2500);
+  if (/ajouter (?:au|à mon|à votre) (?:panier|sac)|add to (?:cart|bag|basket)|acheter maintenant|buy (?:it )?now/i.test(txt)) return null;
+  return /(?<!jamais en |sans |bientôt en )rupture de stock|(?<!presque |bientôt |quasi )épuisée?s?(?![a-zà-ÿ])|(?<!almost |nearly )(?:out of stock|sold out)|bientôt disponible/i.test(txt) ? false : null;
+}
+
 function extract(html, url) {
   const res = { title: null, image: null, price: null, listPrice: null, currency: 'EUR', brand: null };
 
   const products = findProductsInJsonLd(html);
+  Object.assign(res, jsonLdStock(products, url));
+  if (res.inStock == null) res.inStock = microdataStock(html);
+  if (res.inStock == null && (products.length || /^product/i.test(meta(html, ['og:type']) || ''))) res.inStock = textStock(html);
   for (const p of products) {
     res.title = res.title || decode(p.name);
     const img = Array.isArray(p.image) ? p.image[0] : p.image;
@@ -320,16 +411,34 @@ function guardPrice(item, info) {
   return info;
 }
 
+// Stock Shopify : chaque variante dit si elle est disponible. Un lien vers une variante précise
+// (?variant=…) fixe la couleur : on ne compare que ses tailles.
+function shopifyStock(p, vid) {
+  const all = p.variants || [];
+  const names = (p.options || []).map((o) => String(o?.name || o || ''));
+  const val = (v, i) => String((v.options || [v.option1, v.option2, v.option3])[i] ?? '');
+  let si = names.findIndex((n) => SIZE_NAME.test(n));
+  if (si < 0) si = names.findIndex((_, i) => all.length > 1 && all.every((v) => SIZE_LIKE.test(val(v, i).trim())));
+  const chosen = all.find((v) => String(v.id) === vid);
+  const list = all
+    .filter((v) => !chosen || names.every((_, i) => i === si || val(v, i) === val(chosen, i)))
+    .filter((v) => typeof v.available === 'boolean' && !PREORDER.test(`${v.title || ''} ${names.map((_, i) => val(v, i)).join(' ')}`));
+  return stockOfVariants(list.map((v) => ({ ok: v.available, size: si < 0 ? null : val(v, si).trim() })));
+}
+
 const isShopify = (html) => /cdn\.shopify\.com|Shopify\.theme|shopify-section/i.test(html);
 async function shopifyEnrich(pageUrl, res, signal) {
   try {
     const u = new URL(pageUrl);
     const m = u.pathname.match(/^(.*\/products\/[^/?#]+)/);
     if (!m) return;
+    // le balisage Shopify ne décrit parfois que la variante affichée : sans le détail par taille, on ne conclut pas
+    if (!res.sizesAvailable) res.inStock = null;
     const r = await fetch(`${u.origin}${m[1]}.js`, { signal, headers: { 'User-Agent': UA, Accept: 'application/json', 'Accept-Language': 'fr-FR,fr;q=0.9' } });
     if (!r.ok) return;
     const p = await r.json();
     const vid = u.searchParams.get('variant');
+    Object.assign(res, shopifyStock(p, vid));
     const v = (p.variants || []).find((x) => String(x.id) === vid) || (p.variants || []).find((x) => x.available) || (p.variants || [])[0];
     if (!v) return;
     const price = v.price / 100, cmp = v.compare_at_price ? v.compare_at_price / 100 : null;
@@ -363,6 +472,7 @@ async function fetchProduct(url) {
     const data = extract(html, r.url || url);
     data.options = extractOptions(html);
     if (isShopify(html)) await shopifyEnrich(r.url || url, data, ctrl.signal);
+    if (!r.ok) Object.assign(data, { inStock: null, sizes: null, sizesAvailable: null }); // page bloquée ou en panne
     await normalizeCurrency(data);
     let host = '';
     try { host = new URL(r.url || url).hostname.replace(/^www\./, ''); } catch (_) {}

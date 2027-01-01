@@ -2,6 +2,7 @@
 // Authentification par la clé personnelle affichée dans les Réglages de la web app.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { fetchProduct } from '../_shared/scraper.js';
+import { trackStock } from '../_shared/stock-core.mjs';
 import { cors } from '../_shared/http.js';
 
 const fmt = (n) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n);
@@ -34,6 +35,7 @@ Deno.serve(async (req) => {
     status: 'wish', history: info.price ? [{ d: now, p: info.price }] : [], alternatives: [],
     fetchError: info.ok && info.price ? null : (info.error || 'Prix non détecté — tu peux le saisir à la main'),
   };
+  trackStock(item, info, [], now);
   const { error } = await sb.from('items').insert({ id: item.id, user_id: tok.user_id, data: item, needs_fetch: !item.title || !info.ok, updated_at: now });
   if (error) return text(`Erreur : ${error.message}`, 500);
   return text(`✨ Ajouté : ${item.title.slice(0, 60)}${item.price ? ` — ${fmt(item.price)}` : ''}`);

@@ -288,6 +288,16 @@ function renderChips() {
   $('#catChips').innerHTML = chips.map(([k, l, e, n]) => `<button class="chip ${ui.cat === k ? 'active' : ''}" data-cat="${k}" role="tab" aria-selected="${ui.cat === k}">${e ? `<span>${e}</span>` : ''}${l}<small>${n}</small></button>`).join('');
 }
 
+// Stock des vêtements : mêmes règles que stockOf dans ui/src/lib/wishy.js
+const since = (iso) => Date.now() - (Date.parse(iso) || 0);
+function stockOf(it) {
+  if (it.category !== 'vetements' || it.status !== 'wish') return null;
+  const sameSize = (x) => (x.stockSize || '') === (it.size || '');
+  const at = it.restockAlt ? (it.alternatives || []).find((a) => a.url === it.restockAlt.url) : it;
+  if (it.lastRestockAt && since(it.lastRestockAt) < 7 * 86400e3 && at?.inStock && sameSize(at)) return 'back';
+  return it.inStock === false && sameSize(it) && since(it.stockCheckedAt) < 14 * 86400e3 ? 'out' : null;
+}
+
 function rowHTML(it) {
   const c = CATS[it.category] || CATS.autre;
   const best = bestPrice(it);
@@ -295,6 +305,8 @@ function rowHTML(it) {
   const badges = [];
   if (d) badges.push(`<span class="pill drop" title="${d.onSite ? 'Prix barré affiché par la boutique' : 'Baisse depuis l\'ajout'}">−${d.pct} %</span>`);
   if (atTarget(it)) badges.push('<span class="pill target">Prix cible</span>');
+  const stock = stockOf(it);
+  if (stock) badges.push(stock === 'back' ? '<span class="pill target">De retour</span>' : '<span class="pill bought">Rupture</span>');
   if (it.status === 'bought') badges.push('<span class="pill bought">Acheté</span>');
   const otherShop = best && best.store !== it.store ? ` · moins cher chez ${esc(best.store)}` : '';
   const on = ui.sel.has(it.id);
@@ -774,6 +786,7 @@ function renderSettings() {
   $('#sAutostart').checked = !!s.autostart;
   $('#sTop').checked = !!s.alwaysOnTop;
   $('#sNotify').checked = s.notify !== false;
+  $('#sRestock').checked = s.notifyRestock !== false;
   $('#sHours').value = String(s.checkHours || 6);
   $('#sBudget').value = s.monthlyBudget ?? 300;
   if (document.activeElement !== $('#sToken')) $('#sToken').value = s.hfToken || '';
@@ -1881,6 +1894,7 @@ const setS = async (patch) => { db.settings = await api.setSettings(patch); rend
 $('#sAutostart').addEventListener('change', (e) => setS({ autostart: e.target.checked }));
 $('#sTop').addEventListener('change', (e) => setS({ alwaysOnTop: e.target.checked }));
 $('#sNotify').addEventListener('change', (e) => setS({ notify: e.target.checked }));
+$('#sRestock').addEventListener('change', (e) => setS({ notifyRestock: e.target.checked }));
 $('#sHours').addEventListener('change', (e) => setS({ checkHours: +e.target.value }));
 $('#sBudget').addEventListener('change', (e) => setS({ monthlyBudget: +e.target.value }));
 $('#sToken').addEventListener('change', (e) => setS({ hfToken: e.target.value.trim() }));

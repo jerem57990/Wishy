@@ -142,6 +142,7 @@ export function Reglages({ db, reload }) {
 
       <h2 className="m-0 mt-10 text-[13px] font-semibold text-ink-2">Suivi des prix</h2>
       <Row title="Notifications de baisse de prix" desc={desktop ? "Une notification Windows dès qu'un article baisse." : "Une alerte dès qu'un article baisse."}><Switch label="Notifications de baisse de prix" checked={s.notify !== false} onChange={(v) => set({ notify: v })} /></Row>
+      <Row title="Notifications de retour en stock" desc={`Pour les vêtements : une alerte quand un article épuisé revient, dans ta taille si tu l'as indiquée. Ce choix vaut pour tous tes appareils.${desktop ? '' : " Sur ce téléphone, active aussi les notifications plus haut."}`}><Switch label="Notifications de retour en stock" checked={s.notifyRestock !== false} onChange={(v) => set({ notifyRestock: v })} /></Row>
       <Row title="Fréquence de vérification" desc="Plus souvent = plus de requêtes vers les boutiques.">
         <label><span className="sr-only">Fréquence de vérification</span>
           <Select className="w-56" value={String(s.checkHours || 6)} onChange={(e) => set({ checkHours: +e.target.value })}>

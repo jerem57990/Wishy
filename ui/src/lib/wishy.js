@@ -33,6 +33,18 @@ export const dropOf = (it) => {
 };
 export const atTarget = (it) => it.targetPrice && bestPrice(it)?.price && bestPrice(it).price <= it.targetPrice;
 
+// Stock des vêtements (relevé par stock-core.mjs) : 'back' pendant 7 jours après un retour, 'out' en rupture, sinon null.
+// Une rupture non confirmée depuis 14 jours (site devenu illisible) n'est plus affichée.
+const since = (iso) => Date.now() - (Date.parse(iso) || 0);
+export const stockOf = (it) => {
+  if (it.category !== 'vetements' || it.status !== 'wish') return null;
+  const sameSize = (x) => (x.stockSize || '') === (it.size || '');
+  const at = it.restockAlt ? (it.alternatives || []).find((a) => a.url === it.restockAlt.url) : it;
+  if (it.lastRestockAt && since(it.lastRestockAt) < 7 * 86400e3 && at?.inStock && sameSize(at)) return 'back';
+  return it.inStock === false && sameSize(it) && since(it.stockCheckedAt) < 14 * 86400e3 ? 'out' : null;
+};
+export const STOCK_LABEL = { back: 'De retour', out: 'Rupture' };
+
 export const wishItems = (db) => db.items.filter((i) => i.status === 'wish');
 export const userLists = (db) => (db.lists || []).filter((l) => l.kind !== 'xmas');
 export const listItems = (db, L) => db.items.filter((i) => L.itemIds.includes(i.id));

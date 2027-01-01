@@ -34,6 +34,9 @@ const db = {
   settings: { checkHours: 6, alwaysOnTop: false, autostart: false, monthlyBudget: 300, notify: true },
   lastGlobalCheck: iso(0.05),
 };
+// Stock : un jean épuisé dans sa taille, une chemise de retour
+Object.assign(db.items.find((i) => i.id === 'a2'), { inStock: false, stockSize: 'W32 L32', stockCheckedAt: iso(0.1), sizesAvailable: ['W31 L32', 'W34 L32'] });
+Object.assign(db.items.find((i) => i.id === 'c1'), { inStock: true, stockSize: db.items.find((i) => i.id === 'c1').size || '', stockCheckedAt: iso(0.1), lastRestockAt: iso(1) });
 // Historique d'achats sur l'année
 const past = [
   ['Adidas Samba OG', 'vetements', 120, 8], ['Manette DualSense', 'jeux', 64.99, 20], ['Clavier mécanique', 'tech', 89.9, 38], ['T-shirt oversize', 'vetements', 29.99, 45],

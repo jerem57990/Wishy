@@ -14,9 +14,10 @@ import { BuyForm, Celebration } from '@/components/product/Purchase';
 import { ColorsSection, JerseySection, ScentSection } from '@/components/product/Rich';
 import api from '@/lib/api';
 import { CATS, catOf } from '@/lib/categories';
+import { StockLine } from '@/components/product/StockBadge';
 import { Shots } from '@/components/product/Shots';
 import { PIECES, SHOPS, cleanQuery, isClothing, photoToDataUrl, pieceOf, updateItem } from '@/lib/item';
-import { ago, atTarget, bestPrice, dropOf, eur, sectionIdOf, sectionsOf, userLists } from '@/lib/wishy';
+import { ago, atTarget, bestPrice, dropOf, eur, sectionIdOf, stockOf, sectionsOf, userLists } from '@/lib/wishy';
 import { isJersey } from '@legacy/jersey.js';
 import { cn } from '@/lib/utils';
 
@@ -82,6 +83,7 @@ function PriceBlock({ it, reload }) {
         {atTarget(it) && <span className="bg-cta px-2 py-1 text-[13px] font-semibold text-cta-ink">Prix cible atteint</span>}
         <Button variant="ghost" size="icon" aria-label="Corriger le prix" title="Corriger le prix" onClick={() => { setVal(it.price ?? ''); setEdit(true); }}><Pencil /></Button>
       </div>
+      <StockLine it={it} />
       {best && best.store !== it.store && <p className="m-0 text-[15px] text-ink-2">Le moins cher en ce moment : <b className="font-semibold text-ink">{best.store}</b></p>}
       {it.priceManual && !it.manual && (
         <p className="m-0 flex flex-wrap items-center gap-x-2 text-[15px] text-ink-2">Prix saisi à la main : le suivi automatique est en pause.
@@ -126,7 +128,7 @@ function Alternatives({ it, reload }) {
   const best = bestPrice(it);
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
-  const alts = [{ store: it.store, price: it.price, url: it.url, main: true }, ...(it.alternatives || []).map((a, i) => ({ ...a, idx: i }))];
+  const alts = [{ store: it.store, price: it.price, url: it.url, main: true, inStock: stockOf(it) === 'out' ? false : null }, ...(it.alternatives || []).map((a, i) => ({ ...a, idx: i }))];
   const many = alts.filter((x) => x.price).length > 1;
   const q = cleanQuery(it.title);
   const shops = [...(SHOPS[it.category] || []), ...SHOPS.common].filter((s, i, a) => a.findIndex((x) => x.name === s.name) === i && !it.store?.includes(s.name.toLowerCase().replace(/\s/g, '')));
@@ -147,6 +149,7 @@ function Alternatives({ it, reload }) {
               {a.store}{a.main && <span className="text-ink-2"> (lien d'origine)</span>}
             </button>
             {many && best && a.price === best.price && <span className="bg-promo px-2 py-0.5 text-xs font-bold text-promo-ink">Le moins cher</span>}
+            {a.inStock === false && <span className="border border-line-strong px-2 py-0.5 text-xs font-semibold">Rupture</span>}
             <b className="font-semibold tabular">{eur(a.price)}</b>
             {!a.main && <Button variant="ghost" size="icon" aria-label={`Ne plus suivre ${a.store}`} onClick={async () => { await api.removeAlt(it.id, a.idx); reload(); }}><X /></Button>}
           </li>

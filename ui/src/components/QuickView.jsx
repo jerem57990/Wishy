@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { PriceChart } from '@/components/product/PriceChart';
+import { StockLine } from '@/components/product/StockBadge';
 import { Shots } from '@/components/product/Shots';
 import { photoToDataUrl, updateItem } from '@/lib/item';
 import { BuyForm, Celebration } from '@/components/product/Purchase';
@@ -53,6 +54,7 @@ export function QuickView({ item, onClose, onChanged, onDetails }) {
                   {hit && <span className="bg-cta px-2 py-1 text-[13px] font-semibold text-cta-ink">Prix cible atteint</span>}
                 </div>
               </SheetDescription>
+              <StockLine it={item} />
               {best?.store && best.store !== item.store && <p className="m-0 text-sm text-ink-2">Le moins cher en ce moment : {best.store}</p>}
               {step === 'buy' ? (
                 <div className="mt-5"><BuyForm item={item} onCancel={() => setStep('view')} onDone={(r) => { setResult(r); setStep('done'); onChanged?.(); }} /></div>

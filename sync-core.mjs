@@ -177,7 +177,7 @@ export async function pull(supabase, store, meta) {
 }
 
 /** Réglages partagés (seulement ceux qui ont un sens sur les deux appareils). */
-const SHARED_SETTINGS = ['monthlyBudget', 'hfToken'];
+const SHARED_SETTINGS = ['monthlyBudget', 'hfToken', 'notifyRestock'];
 
 export async function syncSettings(supabase, store, meta, localChanged) {
   const pickShared = (s) => Object.fromEntries(SHARED_SETTINGS.filter((k) => s && k in s).map((k) => [k, s[k]]));

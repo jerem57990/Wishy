@@ -78,7 +78,7 @@ async function pushState() {
     return { canToggle: false, info: isStandalone() ? 'Ton iPhone ne prend pas en charge les notifications web (iOS 16.4 minimum).' : "Ajoute d'abord Wishy à ton écran d'accueil (Partager, puis Sur l'écran d'accueil), puis ouvre-le depuis son icône." };
   }
   const sub = await swReg.pushManager.getSubscription();
-  return { canToggle: true, subscribed: !!sub, info: sub ? "Activées : tu es prévenu dès qu'un prix baisse." : "Reçois une alerte dès qu'un article de ta wishlist baisse." };
+  return { canToggle: true, subscribed: !!sub, info: sub ? "Activées : tu es prévenu dès qu'un prix baisse ou qu'un vêtement revient en stock." : "Reçois une alerte dès qu'un article de ta wishlist baisse ou revient en stock." };
 }
 async function togglePush() {
   const sub = await swReg.pushManager.getSubscription();

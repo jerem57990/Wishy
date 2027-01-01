@@ -15,7 +15,7 @@ await viteBuild({ configFile: path.join(root, 'ui', 'vite.config.js'), logLevel:
 
 // 2. Fichiers web, et ce dont ils ont besoin
 fs.cpSync(path.join(root, 'web'), out, { recursive: true });
-fs.copyFileSync(path.join(root, 'sync-core.mjs'), path.join(out, 'sync-core.mjs'));
+for (const f of ['sync-core.mjs', 'stock-core.mjs']) fs.copyFileSync(path.join(root, f), path.join(out, f));
 fs.mkdirSync(path.join(out, 'vendor'), { recursive: true });
 for (const f of ['three.module.js', 'RoundedBoxGeometry.js']) fs.copyFileSync(path.join(root, 'src', 'vendor', f), path.join(out, 'vendor', f));
 fs.copyFileSync(path.join(root, 'assets', 'icon.png'), path.join(out, 'assets', 'icon.png'));
@@ -65,7 +65,7 @@ fs.writeFileSync(boot, fs.readFileSync(boot, 'utf8').replace('__WISHY_ENTRY__', 
   fs.rmSync(path.join(cl, 'demo-api.js'), { force: true });
   fs.cpSync(path.join(root, 'web', 'classic'), cl, { recursive: true });
   for (const f of ['web-api.js', 'web-tryon.js', 'config.js']) fs.copyFileSync(path.join(root, 'web', f), path.join(cl, f));
-  fs.copyFileSync(path.join(root, 'sync-core.mjs'), path.join(cl, 'sync-core.mjs'));
+  for (const f of ['sync-core.mjs', 'stock-core.mjs']) fs.copyFileSync(path.join(root, f), path.join(cl, f));
   for (const f of ['supabase.js', 'gradio.js']) fs.copyFileSync(path.join(out, 'vendor', f), path.join(cl, 'vendor', f));
   let h = fs.readFileSync(path.join(cl, 'index.html'), 'utf8');
   h = h

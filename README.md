@@ -53,6 +53,13 @@ Bon à savoir :
 - **Chaussures.** Elles s'affichent avec la tenue, mais l'IA ne les enfile pas encore.
 - **Confidentialité.** Ta photo est envoyée au modèle sur Hugging Face le temps de l'essayage ; elle est stockée sur ton PC dans `%APPDATA%\Wishy\cabine`.
 
+## Retour en stock (vêtements)
+
+Wishy relève le stock des vêtements en même temps que les prix. Un article épuisé porte le badge **Rupture** ; quand il revient, tu reçois une notification et il porte le badge **De retour** pendant 7 jours. Si ta taille est renseignée dans la fiche et que la boutique détaille ses tailles, seule ta taille compte (« S ou M » marche aussi). Les sites suivis dans « Le même ailleurs » sont surveillés aussi.
+
+- Réglage : **Réglages → Notifications de retour en stock** (activé par défaut, commun à tous tes appareils).
+- Sur un site qui bloque la lecture ou n'affiche pas son stock, Wishy ne dit rien plutôt que de se tromper.
+
 ## Listes, export Word et partage
 
 - **Sélectionner** (à côté de la recherche) : coche plusieurs articles, puis **Ajouter à une liste** ou **Exporter en Word**.

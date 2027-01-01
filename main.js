@@ -6,6 +6,7 @@ const HAS_NEW_UI = fs.existsSync(path.join(__dirname, 'app-ui', 'index.html'));
 // réglage « ancienne interface » : on peut revenir à l'interface d'avant à tout moment
 const useNewUI = () => HAS_NEW_UI && !db?.settings?.legacyUI;
 const { fetchProduct, keepFx, guardPrice } = require('./scraper');
+let stockCore = null; // stock-core.mjs, chargé au démarrage
 const { tryOn, download } = require('./tryon');
 const { autoUpdater } = require('electron-updater');
 const cloud = require('./cloud');
@@ -52,6 +53,7 @@ function save({ settings = false } = {}) {
 // Après une synchronisation : on enregistre ; si des données sont arrivées du cloud, on rafraîchit l'écran
 // et on complète les fiches ajoutées depuis l'iPhone que le cloud n'a pas réussi à lire.
 async function afterSync(applied) {
+  if (applied) notifyRestocks();
   writeDb();
   if (!applied) return;
   if (win && !win.isDestroyed()) win.webContents.send('db:changed', db);
@@ -152,6 +154,7 @@ async function addItem(url, extra = {}) {
     alternatives: [],
     fetchError: info.ok && info.price ? null : (info.error || 'Prix non détecté — tu peux le saisir à la main'),
   };
+  stockCore.trackStock(item, info, [], now);
   db.items.unshift(item);
   save();
   return { ok: true, item };
@@ -187,6 +190,32 @@ function notifyDrop(item, oldP, newP, where) {
   n.show();
 }
 
+// Retours en stock, vus par ce PC ou par le cloud : une seule notification Windows chacun
+function notifyRestocks() {
+  const now = new Date().toISOString();
+  const seen = db.restockSeen || {};
+  const news = [];
+  db.restockSeen = {};
+  for (const it of db.items) {
+    if (!it.lastRestockAt) continue;
+    db.restockSeen[it.id] = it.lastRestockAt;
+    const last = seen[it.id];
+    if (last && Math.abs(Date.parse(it.lastRestockAt) - Date.parse(last)) < 3600e3) continue; // déjà annoncé
+    const where = stockCore.liveRestock(it, now);
+    if (where) news.push([it, where]);
+  }
+  if (!news.length || db.settings.notifyRestock === false || !Notification.isSupported()) return;
+  const open = (id) => { win.show(); win.focus(); if (id) win.webContents.send('focus-item', id); };
+  const list = news.length > 3
+    ? [{ title: `✅ ${news.length} articles de retour en stock`, body: news.map(([it]) => it.title.slice(0, 30)).join(', ').slice(0, 180) }]
+    : news.map(([it, where]) => ({ ...stockCore.restockMessage(it, where, fmt), id: it.id }));
+  for (const { id, ...text } of list) {
+    const n = new Notification({ ...text, icon: path.join(__dirname, 'assets', 'icon.png') });
+    n.on('click', () => open(id));
+    n.show();
+  }
+}
+
 async function checkItem(item) {
   const now = new Date().toISOString();
   const info = guardPrice(item, keepFx(item, await fetchProduct(item.url)));
@@ -215,16 +244,20 @@ async function checkItem(item) {
   } else if (!item.price) {
     item.fetchError = info.error || 'Prix non détecté';
   }
+  const altInfos = [];
   for (const alt of item.alternatives || []) {
     await sleep(800);
     const a = await fetchProduct(alt.url);
+    altInfos.push(a);
     if (a.ok && a.price) {
       if (alt.price && a.price < alt.price - 0.009 && (!item.price || a.price < item.price)) notifyDrop(item, alt.price, a.price, alt.store);
       alt.price = a.price;
       alt.lastCheck = now;
     }
   }
+  stockCore.trackStock(item, info, altInfos, now);
   item.lastCheck = now;
+  notifyRestocks();
 }
 
 async function checkPrices(manual = false) {
@@ -325,7 +358,9 @@ function registerIpc() {
     if (!it) return { ok: false };
     const info = await fetchProduct(url);
     it.alternatives = it.alternatives || [];
-    it.alternatives.push({ url: info.url || url, store: info.store, price: info.price || null, lastCheck: new Date().toISOString() });
+    const alt = { url: info.url || url, store: info.store, price: info.price || null, lastCheck: new Date().toISOString() };
+    if (stockCore.watchesStock(it)) stockCore.readStock(alt, it.size, info, alt.lastCheck);
+    it.alternatives.push(alt);
     save();
     return { ok: true, price: info.price, error: info.price ? null : 'Prix non détecté sur ce site' };
   });
@@ -353,7 +388,7 @@ function registerIpc() {
     if ('alwaysOnTop' in patch) win.setAlwaysOnTop(!!patch.alwaysOnTop);
     if ('autostart' in patch) app.setLoginItemSettings({ openAtLogin: !!patch.autostart, args: ['--hidden'] });
     if ('checkHours' in patch) scheduleChecks();
-    save({ settings: 'monthlyBudget' in patch || 'hfToken' in patch });
+    save({ settings: 'monthlyBudget' in patch || 'hfToken' in patch || 'notifyRestock' in patch });
     // changement d'interface : la fenêtre n'a pas le même style, on relance Wishy
     if ('legacyUI' in patch) setTimeout(() => { quitting = true; app.relaunch(); app.exit(0); }, 400);
     return db.settings;
@@ -435,8 +470,11 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
+    stockCore = await import('./stock-core.mjs');
     db = load();
+    // premier lancement avec le suivi du stock : on n'annonce pas les retours déjà passés
+    db.restockSeen ||= Object.fromEntries(db.items.filter((i) => i.lastRestockAt).map((i) => [i.id, i.lastRestockAt]));
     registerIpc();
     createWindow();
     createTray();

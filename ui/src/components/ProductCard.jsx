@@ -2,13 +2,15 @@
 import { motion } from 'motion/react';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { atTarget, bestPrice, dropOf, eur } from '@/lib/wishy';
+import { STOCK_LABEL, atTarget, bestPrice, dropOf, eur, stockOf } from '@/lib/wishy';
+import { StockBadge } from '@/components/product/StockBadge';
 import { catOf } from '@/lib/categories';
 
 export function ProductCard({ it, onOpen, index = 0, selecting = false, selected = false, draggable = false }) {
   const best = bestPrice(it);
   const d = dropOf(it);
   const hit = atTarget(it);
+  const stock = stockOf(it);
   const { Icon } = catOf(it);
   const goal = it.targetPrice && best?.price && !hit ? { left: best.price - it.targetPrice, pct: Math.min(100, Math.round((it.targetPrice / best.price) * 100)) } : null;
   const cheaper = best && best.store && best.store !== it.store ? best.store : null;
@@ -25,7 +27,7 @@ export function ProductCard({ it, onOpen, index = 0, selecting = false, selected
       role={selecting ? 'checkbox' : undefined}
       aria-checked={selecting ? selected : undefined}
       className={cn('group flex w-full cursor-pointer flex-col gap-3 text-left', draggable && 'select-none [-webkit-touch-callout:none] [&_img]:pointer-events-none')}
-      aria-label={`${it.title}, ${best ? eur(best.price) : 'prix à saisir'}${d ? `, en baisse de ${d.pct} %` : ''}`}
+      aria-label={`${it.title}, ${best ? eur(best.price) : 'prix à saisir'}${d ? `, en baisse de ${d.pct} %` : ''}${stock ? `, ${STOCK_LABEL[stock].toLowerCase()}` : ''}`}
     >
       <div className={cn('relative aspect-[4/5] w-full overflow-hidden bg-photo transition-shadow duration-150', selected && 'shadow-[inset_0_0_0_3px_var(--w-ink)]')}>
         {selecting && <span aria-hidden="true" className={cn('absolute right-3 top-3 z-10 grid size-7 place-items-center border-2 transition-colors', selected ? 'border-ink bg-cta text-cta-ink' : 'border-line-strong bg-page')}>{selected && <Check className="size-4" strokeWidth={3} />}</span>}
@@ -38,6 +40,7 @@ export function ProductCard({ it, onOpen, index = 0, selecting = false, selected
         <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
           {d && <span className="bg-promo px-2 py-1 text-[13px] font-bold leading-none text-promo-ink tabular">−{d.pct} %</span>}
           {hit && <span className="bg-cta px-2 py-1 text-[13px] font-semibold leading-none text-cta-ink">Prix cible atteint</span>}
+          <StockBadge it={it} />
           {it.status === 'bought' && <span className="border border-ink bg-page px-2 py-1 text-[13px] font-semibold leading-none">Acheté</span>}
         </div>
         <div className={cn('absolute inset-x-0 bottom-0 hidden h-12 translate-y-full items-center justify-center bg-cta text-[15px] font-semibold text-cta-ink transition-transform duration-200 group-hover:translate-y-0 group-focus-visible:translate-y-0 md:flex', selecting && 'md:hidden')}>
